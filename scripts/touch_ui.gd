@@ -45,26 +45,29 @@ func _build_ui() -> void:
 	add_child(cam_area)
 	cam_area.gui_input.connect(_on_cam_input)
 
-	# --- action buttons (right side) ---
-	_button(Vector2(-96, -120), "ATK", Color(0.9, 0.3, 0.2), func() -> void: player.touch_light())
-	_button(Vector2(-180, -190), "HVY", Color(0.85, 0.5, 0.15), func() -> void: player.touch_heavy())
-	_button(Vector2(-96, -220), "BOW", Color(0.3, 0.7, 0.4), func() -> void: player.touch_bow())
-	_button(Vector2(-180, -300), "MAG", Color(0.4, 0.45, 0.9), func() -> void: player.touch_cast())
-	_button(Vector2(-300, -110), "ROLL", Color(0.5, 0.5, 0.6), func() -> void: player.touch_roll())
-	_button(Vector2(-384, -110), "EST", Color(0.9, 0.7, 0.2), func() -> void: player.touch_estus())
-	_button(Vector2(-96, -320), "LOCK", Color(0.7, 0.7, 0.8), func() -> void: player.touch_lock_on())
+	# --- action buttons ---
+	# Left thumb: ROLL sits beside the joystick zone (move + dodge together).
+	_button(Vector2(230, -130), "ROLL", Color(0.5, 0.5, 0.6, 0.55), func() -> void: player.touch_roll())
+	# Right thumb: primary cluster, primary bigger and lowest.
+	_button(Vector2(-110, -110), "ATK", Color(0.9, 0.3, 0.2, 0.62), func() -> void: player.touch_light(), 96)
+	_button(Vector2(-220, -190), "HVY", Color(0.85, 0.5, 0.15, 0.55), func() -> void: player.touch_heavy(), 76)
+	_button(Vector2(-100, -236), "MAG", Color(0.4, 0.45, 0.9, 0.55), func() -> void: player.touch_cast(), 68)
+	_button(Vector2(-330, -110), "BOW", Color(0.3, 0.7, 0.4, 0.55), func() -> void: player.touch_bow(), 68)
+	_button(Vector2(-110, -352), "LOCK", Color(0.7, 0.7, 0.8, 0.5), func() -> void: player.touch_lock_on(), 62)
+	# EST far top-left of the cluster: hard to fat-finger.
+	_button(Vector2(-352, -240), "EST", Color(0.9, 0.7, 0.2, 0.5), func() -> void: player.touch_estus(), 62)
 
-func _button(pos: Vector2, label: String, color: Color, action: Callable) -> void:
+func _button(pos: Vector2, label: String, color: Color, action: Callable, size: int = BTN) -> void:
 	var b := Button.new()
 	b.text = label
 	b.flat = false
 	b.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	b.position = pos
-	b.custom_minimum_size = Vector2(BTN, BTN)
-	b.add_theme_font_size_override("font_size", 22)
+	b.custom_minimum_size = Vector2(size, size)
+	b.add_theme_font_size_override("font_size", size / 3)
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(color.r, color.g, color.b, 0.45)
-	sb.set_corner_radius_all(BTN / 2)
+	sb.bg_color = color
+	sb.set_corner_radius_all(size / 2)
 	b.add_theme_stylebox_override("normal", sb)
 	var sbp := sb.duplicate()
 	sbp.bg_color = Color(color.r, color.g, color.b, 0.75)

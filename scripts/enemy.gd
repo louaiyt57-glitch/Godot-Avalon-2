@@ -22,6 +22,20 @@ var model: Node3D
 var body_mat: StandardMaterial3D
 
 func _ready() -> void:
+	var blob := MeshInstance3D.new()
+	var disc := CylinderMesh.new()
+	disc.top_radius = 0.4
+	disc.bottom_radius = 0.4
+	disc.height = 0.02
+	blob.mesh = disc
+	var blob_mat := StandardMaterial3D.new()
+	blob_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	blob_mat.albedo_color = Color(0, 0, 0, 0.45)
+	blob_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	blob.material_override = blob_mat
+	blob.position.y = 0.03
+	blob.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(blob)
 	add_to_group("enemies")
 	collision_layer = 2
 	collision_mask = 1

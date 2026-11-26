@@ -45,7 +45,7 @@ public:
 	double tick(double delta, const godot::Vector2 &input, bool sprinting, godot::Node3D *lock_target);
 	// Roll / knockback style forced velocity step (no input acceleration).
 	void tick_forced(double delta, const godot::Vector3 &forced_vel);
-	// Camera pivot follow + orbit + shake decay.
+	// Camera pivot follow + orbit + shake + occlusion pull-in.
 	void update_camera(double delta, godot::Node3D *lock_target);
 	// Apply a yaw basis rotation to a 2D input vector.
 	godot::Vector3 basis_yaw_vector(const godot::Vector2 &input) const;

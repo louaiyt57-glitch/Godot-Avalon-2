@@ -69,6 +69,20 @@ func _ready() -> void:
 	add_child(model)
 
 	_setup_mannequin()
+	var blob := MeshInstance3D.new()
+	var disc := CylinderMesh.new()
+	disc.top_radius = 0.45
+	disc.bottom_radius = 0.45
+	disc.height = 0.02
+	blob.mesh = disc
+	var blob_mat := StandardMaterial3D.new()
+	blob_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	blob_mat.albedo_color = Color(0, 0, 0, 0.45)
+	blob_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	blob.material_override = blob_mat
+	blob.position.y = 0.03
+	blob.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(blob)
 
 	sword_mesh = _weapon_mesh(Vector3(0.28, 0.95, 0.1), Vector3(0.06, 1.1, 0.02), Color(0.8, 0.8, 0.85), 0.9)
 	spear_mesh = _weapon_mesh(Vector3(0.3, 0.9, 0.0), Vector3(0.04, 0.04, 2.2), Color(0.6, 0.5, 0.4), 0.5)
@@ -147,6 +161,10 @@ func _select_weapon(i: int) -> void:
 
 var touch_iv := Vector2.ZERO
 var touch_sprint := false
+# input buffering: remember queued actions while busy (touch latency compensator)
+var buffer_action := ""   # "light" | "heavy" | "roll"
+var buffer_time := 0.0
+const BUFFER_WINDOW := 0.28
 
 func touch_move(dir: Vector2) -> void:
 	touch_iv = dir.limit_length(1.0)
@@ -154,6 +172,9 @@ func touch_move(dir: Vector2) -> void:
 func touch_roll() -> void:
 	if state == "move" and stamina >= ROLL_COST:
 		_start_roll(touch_iv)
+	else:
+		buffer_action = "roll"
+		buffer_time = BUFFER_WINDOW
 
 func touch_estus() -> void:
 	if state == "move" and estus > 0 and hp < max_hp:
@@ -162,10 +183,16 @@ func touch_estus() -> void:
 func touch_light() -> void:
 	if state == "move":
 		_start_attack(false)
+	else:
+		buffer_action = "light"
+		buffer_time = BUFFER_WINDOW
 
 func touch_heavy() -> void:
 	if state == "move":
 		_start_attack(true)
+	else:
+		buffer_action = "heavy"
+		buffer_time = BUFFER_WINDOW
 
 func touch_bow() -> void:
 	if state == "move":
@@ -213,6 +240,8 @@ func _physics_process(delta: float) -> void:
 	if state == "dead":
 		return
 	stamina_timer += delta
+	if buffer_time > 0.0:
+		buffer_time -= delta
 	if stamina_timer > STAMINA_DELAY:
 		stamina = minf(max_stamina, stamina + STAMINA_REGEN * delta)
 	mana = minf(max_mana, mana + MANA_REGEN * delta)
@@ -227,6 +256,7 @@ func _physics_process(delta: float) -> void:
 	match state:
 		"move":
 			_move_state(delta)
+			_flush_buffer()
 		"roll":
 			_roll_state(delta)
 			move_and_slide()
@@ -244,6 +274,25 @@ func _physics_process(delta: float) -> void:
 				state = "move"
 			move_and_slide()
 	_process_camera(delta)
+	if lock_marker != null and locked_target != null and is_instance_valid(locked_target):
+		lock_marker.global_position = locked_target.global_position + Vector3.UP * 2.1
+		lock_marker.rotate_y(get_physics_process_delta_time() * 2.0)
+
+func _flush_buffer() -> void:
+	if buffer_time <= 0.0:
+		return
+	if state != "move":
+		return
+	match buffer_action:
+		"light":
+			_start_attack(false)
+		"heavy":
+			_start_attack(true)
+		"roll":
+			if stamina >= ROLL_COST:
+				_start_roll(touch_iv)
+	buffer_action = ""
+	buffer_time = 0.0
 
 func _move_state(delta: float) -> void:
 	var iv := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
@@ -418,9 +467,31 @@ func _shoot(kind: String, dmg: float, speed: float, color: Color) -> void:
 
 # ---------------------------------------------------------------- lock-on & damage
 
+var lock_marker: Node3D
+
+func _make_lock_marker() -> void:
+	lock_marker = Node3D.new()
+	var ring := MeshInstance3D.new()
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.32
+	torus.outer_radius = 0.42
+	ring.mesh = torus
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = Color(0.95, 0.75, 0.2, 0.9)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ring.material_override = m
+	ring.rotation_degrees.x = 90
+	lock_marker.add_child(ring)
+	get_tree().current_scene.add_child(lock_marker)
+	lock_marker.visible = false
+
 func _toggle_lock_on() -> void:
+	if lock_marker == null:
+		_make_lock_marker()
 	if locked_target != null and is_instance_valid(locked_target):
 		locked_target = null
+		lock_marker.visible = false
 		return
 	var best: Node3D = null
 	var best_d := 26.0
@@ -429,6 +500,9 @@ func _toggle_lock_on() -> void:
 		if d < best_d:
 			best_d = d
 			best = e
+	if best != null:
+		locked_target = best
+		lock_marker.visible = true
 	locked_target = best
 
 func _process_camera(delta: float) -> void:

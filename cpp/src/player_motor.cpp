@@ -2,6 +2,10 @@
 
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/core/math.hpp>
+#include <godot_cpp/classes/world3d.hpp>
+#include <godot_cpp/classes/camera3d.hpp>
+#include <godot_cpp/classes/physics_direct_space_state3d.hpp>
+#include <godot_cpp/classes/physics_ray_query_parameters3d.hpp>
 #include <cmath>
 #include <random>
 
@@ -99,8 +103,32 @@ void PlayerMotor::tick_forced(double delta, const Vector3 &forced_vel) {
 }
 
 void PlayerMotor::update_camera(double delta, Node3D *lock_target) {
-	if (cam_pivot == nullptr) {
+	if (cam_pivot == nullptr || body == nullptr) {
 		return;
+	}
+	// Occlusion: pull the camera in front of geometry between it and the player.
+	if (cam_rig != nullptr) {
+		Camera3D *cam = Object::cast_to<Camera3D>(cam_pivot->get_child(0));
+		if (cam != nullptr) {
+			const Vector3 cam_base_local = Vector3(0, 0.6, 3.6);
+			Vector3 desired = cam_base_local;
+			const Vector3 origin = cam_rig->get_global_position();
+			const Vector3 target_global = origin + cam_pivot->get_global_transform().basis.xform(cam_base_local);
+			Ref<PhysicsRayQueryParameters3D> q = PhysicsRayQueryParameters3D::create(origin, target_global);
+			q->set_exclude(Array());
+			const Dictionary hit = body->get_world_3d()->get_direct_space_state()->intersect_ray(q);
+			if (hit.has("position")) {
+				const Vector3 hp = hit["position"];
+				const double dist = origin.distance_to(hp);
+				const double full = origin.distance_to(target_global);
+				if (dist < full) {
+					desired.z = Math::clamp(cam_base_local.z * (dist / full) * 0.92, 1.2, 3.6);
+				}
+			}
+			// smooth pull-in / release
+			const Vector3 cur = cam->get_position();
+			cam->set_position(cur.lerp(desired, (float)MIN(1.0, delta * 10.0)));
+		}
 	}
 	if (lock_target != nullptr) {
 		Vector3 look = lock_target->get_global_position() - body->get_global_position();

@@ -75,9 +75,9 @@ func _build_environment() -> void:
 	sky.sky_material = sky_mat
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.35
+	env.ambient_light_energy = 0.8
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.12, 0.10, 0.14)
+	env.fog_light_color = Color(0.22, 0.20, 0.26)
 	env.fog_density = 0.012
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = true
@@ -88,7 +88,7 @@ func _build_environment() -> void:
 	var moon := DirectionalLight3D.new()
 	moon.rotation_degrees = Vector3(-42, 30, 0)
 	moon.light_color = Color(0.7, 0.75, 1.0)
-	moon.light_energy = 0.5
+	moon.light_energy = 0.9
 	moon.shadow_enabled = true
 	add_child(moon)
 
@@ -201,13 +201,13 @@ func _build_ui() -> void:
 
 	hp_text = Label.new()
 	hp_text.position = Vector2(30, 20)
-	hp_text.add_theme_font_size_override("font_size", 12)
+	hp_text.add_theme_font_size_override("font_size", 18)
 	ui.add_child(hp_text)
 
 	estus_label = Label.new()
 	estus_label.position = Vector2(24, 84)
-	estus_label.text = "ESTUS  [F]  x3"
-	estus_label.add_theme_font_size_override("font_size", 14)
+	estus_label.text = "ESTUS  ×3"
+	estus_label.add_theme_font_size_override("font_size", 18)
 	estus_label.add_theme_color_override("font_color", Color(0.95, 0.7, 0.3))
 	ui.add_child(estus_label)
 
@@ -220,8 +220,8 @@ func _build_ui() -> void:
 
 	weapon_label = Label.new()
 	weapon_label.position = Vector2(24, 136)
-	weapon_label.text = "SWORD  [1]  SPEAR [2]  BOW [3]  SORCERY [4]"
-	weapon_label.add_theme_font_size_override("font_size", 13)
+	weapon_label.text = "SWORD · SPEAR · BOW · SORCERY"
+	weapon_label.add_theme_font_size_override("font_size", 18)
 	weapon_label.add_theme_color_override("font_color", Color(0.75, 0.72, 0.65))
 	ui.add_child(weapon_label)
 
@@ -274,13 +274,28 @@ func _bar(ui: CanvasLayer, pos: Vector2, sz: Vector2, fill_color: Color) -> Colo
 	bg.add_child(fill)
 	return fill
 
-func _process(_delta: float) -> void:
+var flash_t := 0.0
+
+func _process(delta: float) -> void:
 	if player == null:
 		return
-	hp_fill.size.x = 336.0 * clampf(player.hp / player.max_hp, 0.0, 1.0)
-	st_fill.size.x = 256.0 * clampf(player.stamina / player.max_stamina, 0.0, 1.0)
+	var hp_ratio: float = clampf(player.hp / player.max_hp, 0.0, 1.0)
+	var st_ratio: float = clampf(player.stamina / player.max_stamina, 0.0, 1.0)
+	hp_fill.size.x = 336.0 * hp_ratio
+	st_fill.size.x = 256.0 * st_ratio
+	# warning flash when stamina empty or HP critical
+	flash_t += delta * 8.0
+	var pulse := 0.5 + 0.5 * sin(flash_t)
+	if st_ratio <= 0.01:
+		st_fill.color = Color(0.75, 0.15, 0.1).lerp(Color(0.35, 0.52, 0.18), pulse)
+	else:
+		st_fill.color = Color(0.35, 0.52, 0.18)
+	if hp_ratio < 0.3:
+		hp_fill.color = Color(0.8, 0.1, 0.08).lerp(Color(0.62, 0.18, 0.14), pulse)
+	else:
+		hp_fill.color = Color(0.62, 0.18, 0.14)
 	mp_fill.size.x = 196.0 * clampf(player.mana / player.max_mana, 0.0, 1.0)
 	hp_text.text = "%d / %d" % [ceili(player.hp), int(player.max_hp)]
-	estus_label.text = "ESTUS  [F]  x%d" % player.estus
+	estus_label.text = "ESTUS  ×%d" % player.estus
 	if boss != null:
 		boss_bar_fill.size.x = 876.0 * clampf(boss.hp / boss.max_hp, 0.0, 1.0)
