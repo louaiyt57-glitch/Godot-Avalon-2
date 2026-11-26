@@ -1,0 +1,115 @@
+extends CanvasLayer
+## Mobile touch layer: virtual joystick, camera drag area, action buttons.
+## Built only when running on a touch device; keyboard input is untouched.
+
+var player: Node = null
+
+var joy_base: Control
+var joy_knob: Control
+var joy_touch_index := -1
+var joy_center := Vector2.ZERO
+
+var cam_touch_index := -1
+var cam_last := Vector2.ZERO
+
+const BTN := 74
+
+func _ready() -> void:
+	if OS.get_name() != "Android":
+		return
+	player = get_parent().get_node_or_null("Player")
+	_build_ui()
+
+func _build_ui() -> void:
+	layer = 5
+
+	# --- virtual joystick (left bottom) ---
+	joy_base = Control.new()
+	joy_base.position = Vector2(40, 0)
+	joy_base.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	joy_base.position = Vector2(40, -300)
+	joy_base.custom_minimum_size = Vector2(160, 160)
+	add_child(joy_base)
+	_draw_circle(joy_base, 160, Color(1, 1, 1, 0.10))
+
+	joy_knob = Control.new()
+	joy_knob.custom_minimum_size = Vector2(72, 72)
+	joy_base.add_child(joy_knob)
+	joy_knob.position = Vector2(44, 44)
+	_draw_circle(joy_knob, 72, Color(1, 1, 1, 0.28))
+
+	# --- camera drag layer (whole screen behind buttons) ---
+	var cam_area := Control.new()
+	cam_area.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cam_area.mouse_filter = Control.MOUSE_FILTER_PASS
+	add_child(cam_area)
+	cam_area.gui_input.connect(_on_cam_input)
+
+	# --- action buttons (right side) ---
+	_button(Vector2(-96, -120), "ATK", Color(0.9, 0.3, 0.2), func() -> void: player.touch_light())
+	_button(Vector2(-180, -190), "HVY", Color(0.85, 0.5, 0.15), func() -> void: player.touch_heavy())
+	_button(Vector2(-96, -220), "BOW", Color(0.3, 0.7, 0.4), func() -> void: player.touch_bow())
+	_button(Vector2(-180, -300), "MAG", Color(0.4, 0.45, 0.9), func() -> void: player.touch_cast())
+	_button(Vector2(-300, -110), "ROLL", Color(0.5, 0.5, 0.6), func() -> void: player.touch_roll())
+	_button(Vector2(-384, -110), "EST", Color(0.9, 0.7, 0.2), func() -> void: player.touch_estus())
+	_button(Vector2(-96, -320), "LOCK", Color(0.7, 0.7, 0.8), func() -> void: player.touch_lock_on())
+
+func _button(pos: Vector2, label: String, color: Color, action: Callable) -> void:
+	var b := Button.new()
+	b.text = label
+	b.flat = false
+	b.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	b.position = pos
+	b.custom_minimum_size = Vector2(BTN, BTN)
+	b.add_theme_font_size_override("font_size", 22)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(color.r, color.g, color.b, 0.45)
+	sb.set_corner_radius_all(BTN / 2)
+	b.add_theme_stylebox_override("normal", sb)
+	var sbp := sb.duplicate()
+	sbp.bg_color = Color(color.r, color.g, color.b, 0.75)
+	b.add_theme_stylebox_override("pressed", sbp)
+	b.mouse_filter = Control.MOUSE_FILTER_STOP
+	b.pressed.connect(action)
+	add_child(b)
+
+func _draw_circle(c: Control, d: int, col: Color) -> void:
+	c.draw.connect(func() -> void:
+		c.draw_circle(Vector2(d / 2.0, d / 2.0), d / 2.0, col))
+
+func _on_cam_input(event: InputEvent) -> void:
+	if player == null:
+		return
+	if event is InputEventScreenTouch:
+		if event.pressed and cam_touch_index == -1:
+			cam_touch_index = event.index
+			cam_last = event.position
+		elif not event.pressed and event.index == cam_touch_index:
+			cam_touch_index = -1
+	elif event is InputEventScreenDrag and event.index == cam_touch_index:
+		player.touch_camera(event.relative.x, event.relative.y)
+		cam_last = event.position
+
+func _gui_input(event: InputEvent, area: Control) -> void:
+	pass
+
+func _input(event: InputEvent) -> void:
+	if player == null:
+		return
+	# Joystick touch tracking (screen bottom-left quadrant).
+	if event is InputEventScreenTouch:
+		var vp: Vector2 = get_viewport().get_visible_rect().size
+		var in_joy_zone: bool = event.position.x < vp.x * 0.4 and event.position.y > vp.y * 0.5
+		if event.pressed and in_joy_zone and joy_touch_index == -1:
+			joy_touch_index = event.index
+			joy_center = event.position
+			joy_base.position = event.position - Vector2(80, 80)
+		elif not event.pressed and event.index == joy_touch_index:
+			joy_touch_index = -1
+			player.touch_move(Vector2.ZERO)
+			joy_knob.position = Vector2(44, 44)
+	elif event is InputEventScreenDrag and event.index == joy_touch_index:
+		var v: Vector2 = (event.position - joy_center) / 70.0
+		player.touch_move(v.limit_length(1.0))
+		player.touch_sprint = v.length() > 0.92
+		joy_knob.position = Vector2(44, 44) + v.limit_length(1.0) * 40.0

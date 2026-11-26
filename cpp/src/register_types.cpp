@@ -1,0 +1,19 @@
+#include <godot_cpp/core/class_db.hpp>
+#include "combat_core.h"
+
+using namespace godot;
+
+static void avalon_init_level(ModuleInitializationLevel p_level) {
+	if (p_level == MODULE_INITIALIZATION_LEVEL_SCENE) {
+		ClassDB::register_class<avalon::CombatCore>();
+	}
+}
+
+extern "C" {
+GDExtensionBool GDE_EXPORT avalon_init(GDExtensionInterfaceGetProcAddress p_get_proc, const GDExtensionClassLibraryPtr p_library, GDExtensionInitialization *r_init) {
+	GDExtensionBinding::InitObject init_obj(p_get_proc, p_library, r_init);
+	init_obj.set_minimum_library_initialization_level(MODULE_INITIALIZATION_LEVEL_SCENE);
+	init_obj.register_initializer(avalon_init_level);
+	return init_obj.init();
+}
+}

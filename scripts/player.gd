@@ -138,6 +138,49 @@ func _select_weapon(i: int) -> void:
 
 # ---------------------------------------------------------------- input
 
+var touch_iv := Vector2.ZERO
+var touch_sprint := false
+
+func touch_move(dir: Vector2) -> void:
+	touch_iv = dir.limit_length(1.0)
+
+func touch_roll() -> void:
+	if state == "move" and stamina >= ROLL_COST:
+		_start_roll(touch_iv)
+
+func touch_estus() -> void:
+	if state == "move" and estus > 0 and hp < max_hp:
+		_drink()
+
+func touch_light() -> void:
+	if state == "move":
+		_start_attack(false)
+
+func touch_heavy() -> void:
+	if state == "move":
+		_start_attack(true)
+
+func touch_bow() -> void:
+	if state == "move":
+		_select_weapon(2)
+		_start_attack(false)
+
+func touch_cast() -> void:
+	if state == "move":
+		_select_weapon(3)
+		_start_attack(false)
+
+func touch_weapon(i: int) -> void:
+	_select_weapon(i)
+
+func touch_lock_on() -> void:
+	if state == "move":
+		_toggle_lock_on()
+
+func touch_camera(dx: float, dy: float) -> void:
+	_cam_yaw -= dx * 0.006
+	_cam_pitch = clampf(_cam_pitch - dy * 0.006, -0.9, 0.9)
+
 func _unhandled_input(event: InputEvent) -> void:
 	if state == "dead":
 		return
@@ -199,7 +242,9 @@ func _move_state(delta: float) -> void:
 	if Input.is_key_pressed(KEY_D): iv.x += 1
 	if Input.is_key_pressed(KEY_W): iv.y -= 1
 	if Input.is_key_pressed(KEY_S): iv.y += 1
-	var sprinting := Input.is_key_pressed(KEY_SHIFT) and iv != Vector2.ZERO and stamina > 1.0
+	if touch_iv.length_squared() > 0.01:
+		iv = touch_iv
+	var sprinting := (Input.is_key_pressed(KEY_SHIFT) or touch_sprint) and iv != Vector2.ZERO and stamina > 1.0
 	if sprinting:
 		stamina = maxf(0.0, stamina - SPRINT_DRAIN * delta)
 		stamina_timer = 0.0

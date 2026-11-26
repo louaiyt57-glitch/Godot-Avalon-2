@@ -144,10 +144,15 @@ func _spawn_bonfire() -> void:
 
 func _spawn_player() -> void:
 	player = CharacterBody3D.new()
+	player.name = "Player"
 	player.set_script(PlayerScript)
 	player.position = Vector3(0, 1.0, -24)
 	add_child(player)
 	player.died.connect(report_player_death)
+	var TouchUi := preload("res://scripts/touch_ui.gd")
+	var touch_layer := CanvasLayer.new()
+	touch_layer.set_script(TouchUi)
+	add_child(touch_layer)
 
 func _spawn_enemies() -> void:
 	var spots := [
