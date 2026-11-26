@@ -5,8 +5,12 @@ signal died
 
 const WALK_SPEED := 4.4
 const SPRINT_SPEED := 7.4
-const ACCEL := 14.0
+const ACCEL_GROUND := 16.0
+const ACCEL_AIR := 4.0
 const GRAVITY := 22.0
+const FALL_GRAVITY_MULT := 1.6
+const TERMINAL_FALL := 45.0
+const ROLL_SPEED := 9.5
 
 const ROLL_COST := 18.0
 const LIGHT_COST := 14.0
@@ -37,6 +41,7 @@ var camera_rig: Node3D
 var cam_pivot: Node3D
 var camera: Camera3D
 var model: Node3D
+var anim: AnimationPlayer
 var weapon_tip: Marker3D
 var sword_mesh: MeshInstance3D
 var spear_mesh: MeshInstance3D
@@ -62,30 +67,7 @@ func _ready() -> void:
 	model.position.y = 0.05
 	add_child(model)
 
-	var body := MeshInstance3D.new()
-	var bm := CapsuleMesh.new()
-	bm.radius = 0.32
-	bm.height = 1.5
-	body.mesh = bm
-	body.position.y = 0.95
-	var skin := StandardMaterial3D.new()
-	skin.albedo_color = Color(0.25, 0.24, 0.22)
-	skin.roughness = 0.7
-	body.material_override = skin
-	model.add_child(body)
-
-	var head := MeshInstance3D.new()
-	var hm := SphereMesh.new()
-	hm.radius = 0.18
-	hm.height = 0.36
-	head.mesh = hm
-	head.position.y = 1.85
-	var helm := StandardMaterial3D.new()
-	helm.albedo_color = Color(0.45, 0.42, 0.38)
-	helm.metallic = 0.7
-	helm.roughness = 0.35
-	head.material_override = helm
-	model.add_child(head)
+	_setup_mannequin()
 
 	sword_mesh = _weapon_mesh(Vector3(0.28, 0.95, 0.1), Vector3(0.06, 1.1, 0.02), Color(0.8, 0.8, 0.85), 0.9)
 	spear_mesh = _weapon_mesh(Vector3(0.3, 0.9, 0.0), Vector3(0.04, 0.04, 2.2), Color(0.6, 0.5, 0.4), 0.5)
@@ -106,6 +88,32 @@ func _ready() -> void:
 	cam_pivot.add_child(camera)
 	camera.current = true
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func _setup_mannequin() -> void:
+	var u1_scene: PackedScene = load("res://assets/animations/ual1.glb")
+	if u1_scene == null:
+		return
+	var u1_root: Node3D = u1_scene.instantiate()
+	model.add_child(u1_root)
+	anim = u1_root.find_child("AnimationPlayer", true, false)
+	if anim == null:
+		return
+	anim.root_node = anim.get_parent().get_path()
+	var u2_scene: PackedScene = load("res://assets/animations/ual2.glb")
+	if u2_scene != null:
+		var u2_root: Node3D = u2_scene.instantiate()
+		var u2_anim: AnimationPlayer = u2_root.find_child("AnimationPlayer", true, false)
+		if u2_anim != null:
+			var lib := anim.get_animation_library("")
+			for a in u2_anim.get_animation_list():
+				if not lib.has_animation(a):
+					lib.add_animation(a, u2_anim.get_animation(a))
+		u2_root.queue_free()
+	anim.play("Idle")
+
+func _play(anim_name: String, blend := 0.15, speed := 1.0) -> void:
+	if anim != null and anim.has_animation(anim_name) and anim.current_animation != anim_name:
+		anim.play(anim_name, blend, speed)
 
 func _weapon_mesh(pos: Vector3, sz: Vector3, color: Color, metal: float) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
@@ -180,8 +188,12 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 
 func _move_state(delta: float) -> void:
-	if not is_on_floor():
-		velocity.y -= GRAVITY * delta
+	if is_on_floor():
+		velocity.y = -2.0
+	else:
+		var g := GRAVITY if velocity.y >= 0.0 else GRAVITY * FALL_GRAVITY_MULT
+		velocity.y = maxf(velocity.y - g * delta, -TERMINAL_FALL)
+	var accel := ACCEL_GROUND if is_on_floor() else ACCEL_AIR
 	var iv := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 	if Input.is_key_pressed(KEY_A): iv.x -= 1
 	if Input.is_key_pressed(KEY_D): iv.x += 1
@@ -193,12 +205,19 @@ func _move_state(delta: float) -> void:
 		stamina_timer = 0.0
 	var speed := SPRINT_SPEED if sprinting else WALK_SPEED
 	var dir := (_basis_yaw() * Vector3(iv.x, 0, iv.y)).normalized() * speed
-	velocity.x = move_toward(velocity.x, dir.x, ACCEL * delta * speed)
-	velocity.z = move_toward(velocity.z, dir.z, ACCEL * delta * speed)
+	velocity.x = move_toward(velocity.x, dir.x, accel * delta * speed)
+	velocity.z = move_toward(velocity.z, dir.z, accel * delta * speed)
 	if iv != Vector2.ZERO and locked_target == null:
 		model.rotation.y = lerp_angle(model.rotation.y, atan2(velocity.x, velocity.z), 10.0 * delta)
 	elif locked_target != null:
 		model.rotation.y = lerp_angle(model.rotation.y, atan2(locked_target.global_position.x - global_position.x, locked_target.global_position.z - global_position.z), 12.0 * delta)
+	var planar := Vector2(velocity.x, velocity.z).length()
+	if planar > SPRINT_SPEED * 0.85:
+		_play("Sprint")
+	elif planar > 0.6:
+		_play("Jog_Fwd")
+	else:
+		_play("Idle")
 
 	if Input.is_key_pressed(KEY_SPACE) and stamina >= ROLL_COST:
 		_start_roll(iv)
@@ -217,9 +236,10 @@ func _start_roll(iv: Vector2) -> void:
 	if d == Vector3.ZERO:
 		d = Vector3.FORWARD
 	roll_dir = (_basis_yaw() * d).normalized()
-	velocity.x = roll_dir.x * 9.5
-	velocity.z = roll_dir.z * 9.5
+	velocity.x = roll_dir.x * ROLL_SPEED
+	velocity.z = roll_dir.z * ROLL_SPEED
 	ifiv_immune = true
+	_play("Roll_RM", 0.05)
 
 var roll_dir := Vector3.FORWARD
 var ifiv_immune := false
@@ -228,8 +248,8 @@ func _roll_state(delta: float) -> void:
 	state_time -= delta
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
-	velocity.x = roll_dir.x * 9.5 * clampf(state_time / 0.55, 0.0, 1.0) + roll_dir.x * 2.0
-	velocity.z = roll_dir.z * 9.5 * clampf(state_time / 0.55, 0.0, 1.0) + roll_dir.z * 2.0
+	velocity.x = roll_dir.x * ROLL_SPEED * pow(clampf(state_time / 0.55, 0.0, 1.0), 0.65) + roll_dir.x * 1.5
+	velocity.z = roll_dir.z * ROLL_SPEED * pow(clampf(state_time / 0.55, 0.0, 1.0), 0.65) + roll_dir.z * 1.5
 	model.rotation.y = atan2(roll_dir.x, roll_dir.z)
 	if state_time <= 0.0:
 		ifiv_immune = false
@@ -257,6 +277,7 @@ func _start_attack(heavy: bool) -> void:
 		state = "bow"
 		state_time = 0.55
 		_armed_at = 0.3
+		_play("Spell_Simple_Shoot", 0.05, 1.6)
 	elif weapon == 3:
 		if mana < 20.0:
 			stamina += cost
@@ -265,11 +286,16 @@ func _start_attack(heavy: bool) -> void:
 		state = "cast"
 		state_time = 0.7
 		_armed_at = 0.4
+		_play("Spell_Simple_Enter", 0.08, 2.0)
 	else:
 		state = "attack"
 		state_time = 0.5 if heavy else 0.38
 		_armed_at = state_time * 0.45
 		combo_step = (combo_step + 1) % 3
+		if heavy:
+			_play("Sword_Regular_B", 0.05)
+		else:
+			_play("Sword_Attack", 0.05)
 
 var attack_heavy := false
 var _armed_at := 0.0
@@ -367,7 +393,15 @@ func take_hit(dmg: float, from: Vector3) -> void:
 	if hp <= 0.0:
 		_die()
 		return
-	velocity += (global_position - from).normalized() * 3.0
+	var push := (global_position - from).normalized()
+	velocity.x += push.x * 4.0
+	velocity.z += push.z * 4.0
+	_play("Hit_Chest", 0.05)
+	# restore the movement animation once the hit flinch blend is done
+	var tree := get_tree()
+	tree.create_timer(0.35).timeout.connect(func() -> void:
+		if state == "move":
+			_play("Idle", 0.2))
 	var tw := create_tween()
 	model.position.y = 0.05
 	tw.tween_property(model, "position:y", 0.02, 0.05)
@@ -379,6 +413,5 @@ func _die() -> void:
 	state = "dead"
 	ifiv_immune = true
 	collision_layer = 0
-	var tw := create_tween()
-	tw.tween_property(model, "rotation_degrees:x", -90.0, 0.8)
+	_play("Death01", 0.1)
 	died.emit()
