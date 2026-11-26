@@ -1,0 +1,57 @@
+#ifndef AVALON_PLAYER_COMBAT_H
+#define AVALON_PLAYER_COMBAT_H
+
+#include <godot_cpp/classes/node.hpp>
+
+namespace avalon {
+
+// Player resource rules: stamina (melee, roll, sprint), focus (magic, bow)
+// and the roll's invulnerability window.
+class PlayerCombat : public godot::Node {
+	GDCLASS(PlayerCombat, godot::Node)
+
+private:
+	double max_stamina = 100.0;
+	double stamina = 100.0;
+	double stamina_regen = 24.0;
+	double stamina_delay = 0.5;
+	double since_spend = 10.0;
+
+	double max_focus = 100.0;
+	double focus = 100.0;
+	double focus_regen = 5.0;
+
+	double roll_elapsed = -1.0;
+	double iframe_start = 0.04;
+	double iframe_end = 0.40;
+
+protected:
+	static void _bind_methods();
+
+public:
+	void tick(double delta);
+
+	bool try_spend_stamina(double cost);
+	void drain_stamina(double amount);
+	bool try_spend_focus(double focus_cost, double stamina_cost);
+
+	void start_roll();
+	void end_roll();
+	bool is_invulnerable() const;
+
+	void refill();
+
+	double get_stamina() const;
+	void set_stamina(double value);
+	double get_max_stamina() const;
+	void set_max_stamina(double value);
+	double get_focus() const;
+	void set_focus(double value);
+	double get_max_focus() const;
+	void set_max_focus(double value);
+	bool is_exhausted() const;
+};
+
+} // namespace avalon
+
+#endif

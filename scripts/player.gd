@@ -16,22 +16,46 @@ const ROLL_COST := 18.0
 const LIGHT_COST := 14.0
 const HEAVY_COST := 24.0
 const SPRINT_DRAIN := 12.0
-const MANA_REGEN := 5.0
-const STAMINA_REGEN := 24.0
-const STAMINA_DELAY := 0.5
+const BOW_FOCUS := 15.0
+const BOW_STAMINA := 6.0
+const CAST_FOCUS := 20.0
+const CAST_STAMINA := 10.0
+const HITSTOP_LIGHT := 0.05
+const HITSTOP_HEAVY := 0.08
 
 const WEAPON_NAMES := ["SWORD", "SPEAR", "BOW", "SORCERY"]
 
 var max_hp := 120.0
 var hp := max_hp
-var max_stamina := 100.0
-var stamina := max_stamina
-var max_mana := 100.0
-var mana := max_mana
+var combat: Node
+var hitstop: Node
+var _stamina_fallback := 100.0
+var _mana_fallback := 100.0
+var max_stamina: float:
+	get:
+		return combat.max_stamina if combat != null else 100.0
+var stamina: float:
+	get:
+		return combat.stamina if combat != null else _stamina_fallback
+	set(value):
+		if combat != null:
+			combat.stamina = value
+		else:
+			_stamina_fallback = value
+var max_mana: float:
+	get:
+		return combat.max_focus if combat != null else 100.0
+var mana: float:
+	get:
+		return combat.focus if combat != null else _mana_fallback
+	set(value):
+		if combat != null:
+			combat.focus = value
+		else:
+			_mana_fallback = value
 var estus := 3
 var weapon := 0
 
-var stamina_timer := 0.0
 var state := "move"  # move, roll, attack, bow, cast, dead, drink
 var state_time := 0.0
 var combo_step := 0
@@ -109,6 +133,14 @@ func _ready() -> void:
 		motor = ClassDB.instantiate("PlayerMotor")
 		add_child(motor)
 		motor.bind_nodes(self, model, cam_pivot, camera_rig)
+	if ClassDB.class_exists("PlayerCombat"):
+		combat = ClassDB.instantiate("PlayerCombat")
+		combat.name = "Combat"
+		add_child(combat)
+	if ClassDB.class_exists("HitStop"):
+		hitstop = ClassDB.instantiate("HitStop")
+		hitstop.name = "HitStop"
+		add_child(hitstop)
 
 func _setup_mannequin() -> void:
 	var u1_scene: PackedScene = load("res://assets/animations/ual1.glb")
@@ -239,12 +271,10 @@ var _cam_pitch := 0.0
 func _physics_process(delta: float) -> void:
 	if state == "dead":
 		return
-	stamina_timer += delta
 	if buffer_time > 0.0:
 		buffer_time -= delta
-	if stamina_timer > STAMINA_DELAY:
-		stamina = minf(max_stamina, stamina + STAMINA_REGEN * delta)
-	mana = minf(max_mana, mana + MANA_REGEN * delta)
+	if combat != null:
+		combat.tick(delta)
 
 	if Input.is_key_pressed(KEY_1): _select_weapon(0)
 	elif Input.is_key_pressed(KEY_2): _select_weapon(1)
@@ -304,8 +334,7 @@ func _move_state(delta: float) -> void:
 		iv = touch_iv
 	var sprinting := (Input.is_key_pressed(KEY_SHIFT) or touch_sprint) and iv != Vector2.ZERO and stamina > 1.0
 	if sprinting:
-		stamina = maxf(0.0, stamina - SPRINT_DRAIN * delta)
-		stamina_timer = 0.0
+		combat.drain_stamina(SPRINT_DRAIN * delta)
 
 	# All kinematics (gravity, acceleration, facing, move_and_slide) run in C++.
 	var planar := 0.0
@@ -330,8 +359,9 @@ func _basis_yaw() -> Basis:
 	return Basis(Vector3.UP, _cam_yaw)
 
 func _start_roll(iv: Vector2) -> void:
-	stamina -= ROLL_COST
-	stamina_timer = 0.0
+	if not combat.try_spend_stamina(ROLL_COST):
+		return
+	combat.start_roll()
 	state = "roll"
 	state_time = 0.55
 	var d := Vector3(iv.x, 0, iv.y)
@@ -340,11 +370,10 @@ func _start_roll(iv: Vector2) -> void:
 	roll_dir = (_basis_yaw() * d).normalized()
 	velocity.x = roll_dir.x * ROLL_SPEED
 	velocity.z = roll_dir.z * ROLL_SPEED
-	ifiv_immune = true
 	_play("Roll_RM", 0.05)
 
 var roll_dir := Vector3.FORWARD
-var ifiv_immune := false
+var dead_immune := false
 
 func _roll_state(delta: float) -> void:
 	state_time -= delta
@@ -354,7 +383,7 @@ func _roll_state(delta: float) -> void:
 	velocity.z = roll_dir.z * ROLL_SPEED * pow(clampf(state_time / 0.55, 0.0, 1.0), 0.65) + roll_dir.z * 1.5
 	model.rotation.y = atan2(roll_dir.x, roll_dir.z)
 	if state_time <= 0.0:
-		ifiv_immune = false
+		combat.end_roll()
 		state = "move"
 
 func _drink() -> void:
@@ -364,27 +393,22 @@ func _drink() -> void:
 	hp = minf(max_hp, hp + 60.0)
 
 func _start_attack(heavy: bool) -> void:
-	var cost := HEAVY_COST if heavy else LIGHT_COST
-	if stamina < cost:
+	if weapon == 2:
+		if not combat.try_spend_focus(BOW_FOCUS, BOW_STAMINA):
+			return
+	elif weapon == 3:
+		if not combat.try_spend_focus(CAST_FOCUS, CAST_STAMINA):
+			return
+	elif not combat.try_spend_stamina(HEAVY_COST if heavy else LIGHT_COST):
 		return
-	stamina -= cost
-	stamina_timer = 0.0
 	attack_heavy = heavy
 	attack_armed = true
 	if weapon == 2:
-		if mana < 15.0:
-			stamina += cost
-			return
-		mana -= 15.0
 		state = "bow"
 		state_time = 0.55
 		_armed_at = 0.3
 		_play("Spell_Simple_Shoot", 0.05, 1.6)
 	elif weapon == 3:
-		if mana < 20.0:
-			stamina += cost
-			return
-		mana -= 20.0
 		state = "cast"
 		state_time = 0.7
 		_armed_at = 0.4
@@ -424,6 +448,8 @@ func _melee_hit(reach: float, dmg: float) -> void:
 		to_e.y = 0
 		if to_e.length() < reach and fwd.dot(to_e.normalized()) > 0.35:
 			e.take_hit(dmg, global_position)
+			if hitstop != null:
+				hitstop.trigger(HITSTOP_HEAVY if attack_heavy else HITSTOP_LIGHT)
 
 var _fx_pool: Array[MeshInstance3D] = []
 
@@ -514,7 +540,9 @@ func _process_camera(delta: float) -> void:
 		cam_pivot.rotation.x = _cam_pitch
 
 func take_hit(dmg: float, from: Vector3) -> void:
-	if state == "dead" or ifiv_immune:
+	if state == "dead" or dead_immune:
+		return
+	if combat != null and combat.is_invulnerable():
 		return
 	hp -= dmg
 	if motor != null:
@@ -540,7 +568,7 @@ var shake := 0.0
 
 func _die() -> void:
 	state = "dead"
-	ifiv_immune = true
+	dead_immune = true
 	collision_layer = 0
 	_play("Death01", 0.1)
 	died.emit()

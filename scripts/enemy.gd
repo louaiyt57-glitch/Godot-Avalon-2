@@ -11,8 +11,8 @@ const SIGHT_RANGE := 20.0
 
 var max_hp := 70.0
 var hp := max_hp
-var poise := 30.0
 var poise_max := 30.0
+var core: Node
 var damage := 14.0
 var soul_value := 30
 var state := "idle"  # idle, chase, windup, attack, recover, stagger, dead
@@ -37,6 +37,11 @@ func _ready() -> void:
 	blob.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(blob)
 	add_to_group("enemies")
+	if ClassDB.class_exists("CombatCore"):
+		core = ClassDB.instantiate("CombatCore")
+		core.name = "CombatCore"
+		add_child(core)
+		core.reset(poise_max)
 	collision_layer = 2
 	collision_mask = 1
 	var shape := CollisionShape3D.new()
@@ -160,15 +165,18 @@ func _try_hit_player() -> void:
 func take_hit(dmg: float, from: Vector3) -> void:
 	if state == "dead":
 		return
-	hp -= dmg
-	poise -= dmg
+	var broke := false
+	if core != null:
+		hp -= dmg * core.damage_multiplier()
+		broke = core.apply_hit(dmg, dmg, false)
+	else:
+		hp -= dmg
 	knockback = (global_position - from).normalized() * 2.5
 	if hp <= 0.0:
 		_die()
-	elif poise <= 0.0:
-		poise = poise_max
+	elif broke:
 		state = "stagger"
-		state_time = 1.1
+		state_time = core.get_stun_left()
 
 var knockback := Vector3.ZERO
 

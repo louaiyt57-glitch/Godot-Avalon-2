@@ -12,6 +12,11 @@ void avalon::CombatCore::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_poise_ratio"), &avalon::CombatCore::get_poise_ratio);
 	ClassDB::bind_method(D_METHOD("is_stunned"), &avalon::CombatCore::is_stunned);
 	ClassDB::bind_method(D_METHOD("get_stun_left"), &avalon::CombatCore::get_stun_left);
+	ClassDB::bind_method(D_METHOD("damage_multiplier"), &avalon::CombatCore::damage_multiplier);
+}
+
+double avalon::CombatCore::damage_multiplier() const {
+	return stun_left > 0.0 ? 1.5 : 1.0;
 }
 
 void avalon::CombatCore::_physics_process(double delta) {

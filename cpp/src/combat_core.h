@@ -34,6 +34,8 @@ public:
 	double get_poise_ratio() const;
 	bool is_stunned() const;
 	double get_stun_left() const;
+	// Staggered targets take bonus damage (punish window).
+	double damage_multiplier() const;
 };
 
 } // namespace avalon

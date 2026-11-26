@@ -1,5 +1,7 @@
 #include <godot_cpp/core/class_db.hpp>
 #include "combat_core.h"
+#include "hit_stop.h"
+#include "player_combat.h"
 #include "player_motor.h"
 
 using namespace godot;
@@ -8,6 +10,8 @@ static void avalon_init_level(ModuleInitializationLevel p_level) {
 	if (p_level == MODULE_INITIALIZATION_LEVEL_SCENE) {
 		ClassDB::register_class<avalon::CombatCore>();
 		ClassDB::register_class<avalon::PlayerMotor>();
+		ClassDB::register_class<avalon::PlayerCombat>();
+		ClassDB::register_class<avalon::HitStop>();
 	}
 }
 

@@ -14,6 +14,7 @@ var game_over := false
 
 var hp_fill: ColorRect
 var st_fill: ColorRect
+var focus_tag: Label
 var mp_fill: ColorRect
 var hp_text: Label
 var souls_label: Label
@@ -198,6 +199,12 @@ func _build_ui() -> void:
 	hp_fill = _bar(ui, Vector2(24, 22), Vector2(340, 18), Color(0.62, 0.10, 0.10))
 	st_fill = _bar(ui, Vector2(24, 46), Vector2(260, 12), Color(0.35, 0.52, 0.18))
 	mp_fill = _bar(ui, Vector2(24, 64), Vector2(200, 12), Color(0.22, 0.34, 0.62))
+	focus_tag = Label.new()
+	focus_tag.text = "FOCUS"
+	focus_tag.position = Vector2(232, 58)
+	focus_tag.add_theme_font_size_override("font_size", 14)
+	focus_tag.add_theme_color_override("font_color", Color(0.55, 0.65, 0.95))
+	ui.add_child(focus_tag)
 
 	hp_text = Label.new()
 	hp_text.position = Vector2(30, 20)
@@ -294,7 +301,12 @@ func _process(delta: float) -> void:
 		hp_fill.color = Color(0.8, 0.1, 0.08).lerp(Color(0.62, 0.18, 0.14), pulse)
 	else:
 		hp_fill.color = Color(0.62, 0.18, 0.14)
-	mp_fill.size.x = 196.0 * clampf(player.mana / player.max_mana, 0.0, 1.0)
+	var focus_ratio: float = clampf(player.mana / player.max_mana, 0.0, 1.0)
+	mp_fill.size.x = 196.0 * focus_ratio
+	if player.mana < player.CAST_FOCUS:
+		mp_fill.color = Color(0.22, 0.34, 0.62).lerp(Color(0.6, 0.6, 0.65), pulse)
+	else:
+		mp_fill.color = Color(0.22, 0.34, 0.62)
 	hp_text.text = "%d / %d" % [ceili(player.hp), int(player.max_hp)]
 	estus_label.text = "ESTUS  ×%d" % player.estus
 	if boss != null:
