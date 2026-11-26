@@ -1,0 +1,174 @@
+extends CharacterBody3D
+## Souls-like enemy: patrol, chase, telegraphed windup, attack, recover, stagger.
+
+signal engaged
+signal defeated
+
+const GRAVITY := 22.0
+const CHASE_SPEED := 3.4
+const ATTACK_RANGE := 2.2
+const SIGHT_RANGE := 20.0
+
+var max_hp := 70.0
+var hp := max_hp
+var poise := 30.0
+var poise_max := 30.0
+var damage := 14.0
+var soul_value := 30
+var state := "idle"  # idle, chase, windup, attack, recover, stagger, dead
+var state_time := 0.0
+var player: Node3D = null
+var model: Node3D
+var body_mat: StandardMaterial3D
+
+func _ready() -> void:
+	add_to_group("enemies")
+	collision_layer = 2
+	collision_mask = 1
+	var shape := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.45
+	cap.height = 1.7
+	shape.shape = cap
+	shape.position.y = 0.9
+	add_child(shape)
+
+	model = Node3D.new()
+	add_child(model)
+	var body := MeshInstance3D.new()
+	var bm := CapsuleMesh.new()
+	bm.radius = 0.36
+	bm.height = 1.55
+	body.mesh = bm
+	body.position.y = 0.95
+	body_mat = StandardMaterial3D.new()
+	body_mat.albedo_color = Color(0.18, 0.15, 0.13)
+	body_mat.roughness = 0.85
+	body.material_override = body_mat
+	model.add_child(body)
+
+	var eyes := MeshInstance3D.new()
+	var em := SphereMesh.new()
+	em.radius = 0.06
+	em.height = 0.12
+	eyes.mesh = em
+	eyes.position = Vector3(0, 1.7, 0.3)
+	eyes.material_override = _glow(Color(1.0, 0.25, 0.1))
+	model.add_child(eyes)
+
+func _glow(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.emission_enabled = true
+	m.emission = c
+	m.emission_energy_multiplier = 3.0
+	m.albedo_color = c
+	return m
+
+func _physics_process(delta: float) -> void:
+	if state == "dead":
+		return
+	if not is_on_floor():
+		velocity.y -= GRAVITY * delta
+	if player == null:
+		var players := get_tree().get_nodes_in_group("player")
+		if players.size() > 0:
+			player = players[0]
+		return
+
+	var to_p: Vector3 = player.global_position - global_position
+	to_p.y = 0
+	var dist := to_p.length()
+	var moving := false
+	match state:
+		"idle":
+			if dist < SIGHT_RANGE:
+				state = "chase"
+		"chase":
+			if dist < ATTACK_RANGE:
+				state = "windup"
+				state_time = 0.7
+			elif dist < SIGHT_RANGE:
+				var d := to_p.normalized()
+				velocity.x = d.x * CHASE_SPEED
+				velocity.z = d.z * CHASE_SPEED
+				moving = true
+			else:
+				velocity.x = move_toward(velocity.x, 0, 10 * delta)
+				velocity.z = move_toward(velocity.z, 0, 10 * delta)
+		"windup":
+			state_time -= delta
+			velocity.x = 0
+			velocity.z = 0
+			body_mat.emission_enabled = true
+			body_mat.emission = Color(0.6, 0.1, 0.05)
+			body_mat.emission_energy_multiplier = 0.6 + 1.4 * (1.0 - state_time / 0.7)
+			model.scale = Vector3.ONE * (1.0 + 0.08 * (1.0 - state_time / 0.7))
+			if state_time <= 0.0:
+				body_mat.emission_energy_multiplier = 0.0
+				model.scale = Vector3.ONE
+				state = "attack"
+				state_time = 0.25
+				_try_hit_player()
+		"attack":
+			state_time -= delta
+			if state_time <= 0.0:
+				state = "recover"
+				state_time = 0.9
+		"recover":
+			state_time -= delta
+			if state_time <= 0.0:
+				state = "chase"
+		"stagger":
+			state_time -= delta
+			body_mat.emission_enabled = true
+			body_mat.emission = Color(1.0, 0.8, 0.3)
+			body_mat.emission_energy_multiplier = maxf(0.0, state_time)
+			if state_time <= 0.0:
+				body_mat.emission_energy_multiplier = 0.0
+				state = "chase"
+
+	if to_p.length() > 0.01 and state != "dead":
+		model.rotation.y = lerp_angle(model.rotation.y, atan2(to_p.x, to_p.z), 8.0 * delta)
+	if not moving:
+		velocity.x = move_toward(velocity.x, 0, 20 * delta)
+		velocity.z = move_toward(velocity.z, 0, 20 * delta)
+	velocity += knockback
+	knockback = knockback.move_toward(Vector3.ZERO, 18.0 * delta)
+	move_and_slide()
+
+func _try_hit_player() -> void:
+	if player == null or not is_instance_valid(player):
+		return
+	if global_position.distance_to(player.global_position) < ATTACK_RANGE + 0.6:
+		if player.has_method("take_hit"):
+			player.take_hit(damage, global_position)
+
+func take_hit(dmg: float, from: Vector3) -> void:
+	if state == "dead":
+		return
+	hp -= dmg
+	poise -= dmg
+	knockback = (global_position - from).normalized() * 2.5
+	if hp <= 0.0:
+		_die()
+	elif poise <= 0.0:
+		poise = poise_max
+		state = "stagger"
+		state_time = 1.1
+
+var knockback := Vector3.ZERO
+
+func _die() -> void:
+	state = "dead"
+	collision_layer = 0
+	remove_from_group("enemies")
+	defeated.emit()
+	var game := get_parent()
+	if game != null and game.has_method("add_souls"):
+		game.add_souls(soul_value)
+	var tw := create_tween()
+	tw.tween_property(model, "rotation_degrees:x", -90.0, 0.6)
+	tw.parallel().tween_property(model, "transparency", 0.0, 0.1)
+	tw.tween_interval(2.0)
+	tw.tween_property(model, "transparency", 1.0, 1.5)
+	tw.tween_callback(queue_free)

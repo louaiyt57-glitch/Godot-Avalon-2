@@ -1,0 +1,384 @@
+extends CharacterBody3D
+## AVALON II player: third-person souls-like controller with 4 weapon paths.
+
+signal died
+
+const WALK_SPEED := 4.4
+const SPRINT_SPEED := 7.4
+const ACCEL := 14.0
+const GRAVITY := 22.0
+
+const ROLL_COST := 18.0
+const LIGHT_COST := 14.0
+const HEAVY_COST := 24.0
+const SPRINT_DRAIN := 12.0
+const MANA_REGEN := 5.0
+const STAMINA_REGEN := 24.0
+const STAMINA_DELAY := 0.5
+
+const WEAPON_NAMES := ["SWORD", "SPEAR", "BOW", "SORCERY"]
+
+var max_hp := 120.0
+var hp := max_hp
+var max_stamina := 100.0
+var stamina := max_stamina
+var max_mana := 100.0
+var mana := max_mana
+var estus := 3
+var weapon := 0
+
+var stamina_timer := 0.0
+var state := "move"  # move, roll, attack, bow, cast, dead, drink
+var state_time := 0.0
+var combo_step := 0
+var locked_target: Node3D = null
+
+var camera_rig: Node3D
+var cam_pivot: Node3D
+var camera: Camera3D
+var model: Node3D
+var weapon_tip: Marker3D
+var sword_mesh: MeshInstance3D
+var spear_mesh: MeshInstance3D
+var bow_mesh: MeshInstance3D
+var staff_mesh: MeshInstance3D
+var attack_armed := false
+var souls_pending := 0
+
+func _ready() -> void:
+	add_to_group("player")
+	collision_layer = 1
+	collision_mask = 1
+
+	var shape := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.4
+	cap.height = 1.7
+	shape.shape = cap
+	shape.position.y = 0.9
+	add_child(shape)
+
+	model = Node3D.new()
+	model.position.y = 0.05
+	add_child(model)
+
+	var body := MeshInstance3D.new()
+	var bm := CapsuleMesh.new()
+	bm.radius = 0.32
+	bm.height = 1.5
+	body.mesh = bm
+	body.position.y = 0.95
+	var skin := StandardMaterial3D.new()
+	skin.albedo_color = Color(0.25, 0.24, 0.22)
+	skin.roughness = 0.7
+	body.material_override = skin
+	model.add_child(body)
+
+	var head := MeshInstance3D.new()
+	var hm := SphereMesh.new()
+	hm.radius = 0.18
+	hm.height = 0.36
+	head.mesh = hm
+	head.position.y = 1.85
+	var helm := StandardMaterial3D.new()
+	helm.albedo_color = Color(0.45, 0.42, 0.38)
+	helm.metallic = 0.7
+	helm.roughness = 0.35
+	head.material_override = helm
+	model.add_child(head)
+
+	sword_mesh = _weapon_mesh(Vector3(0.28, 0.95, 0.1), Vector3(0.06, 1.1, 0.02), Color(0.8, 0.8, 0.85), 0.9)
+	spear_mesh = _weapon_mesh(Vector3(0.3, 0.9, 0.0), Vector3(0.04, 0.04, 2.2), Color(0.6, 0.5, 0.4), 0.5)
+	bow_mesh = _weapon_mesh(Vector3(0.3, 1.0, 0.12), Vector3(0.03, 0.8, 0.06), Color(0.35, 0.26, 0.18), 0.8)
+	staff_mesh = _weapon_mesh(Vector3(0.3, 0.9, 0.1), Vector3(0.05, 1.6, 0.05), Color(0.24, 0.2, 0.3), 0.6)
+	weapon_tip = Marker3D.new()
+	weapon_tip.position = Vector3(0.3, 1.3, 0.6)
+	model.add_child(weapon_tip)
+	_select_weapon(0)
+
+	camera_rig = Node3D.new()
+	camera_rig.position = Vector3(0, 1.6, 0)
+	add_child(camera_rig)
+	cam_pivot = Node3D.new()
+	camera_rig.add_child(cam_pivot)
+	camera = Camera3D.new()
+	camera.position = Vector3(0, 0.6, 3.6)
+	cam_pivot.add_child(camera)
+	camera.current = true
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func _weapon_mesh(pos: Vector3, sz: Vector3, color: Color, metal: float) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = sz
+	mi.mesh = bm
+	mi.position = pos
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.metallic = metal
+	m.roughness = 0.3
+	mi.material_override = m
+	model.add_child(mi)
+	return mi
+
+func _select_weapon(i: int) -> void:
+	weapon = i
+	sword_mesh.visible = i == 0
+	spear_mesh.visible = i == 1
+	bow_mesh.visible = i == 2
+	staff_mesh.visible = i == 3
+
+# ---------------------------------------------------------------- input
+
+func _unhandled_input(event: InputEvent) -> void:
+	if state == "dead":
+		return
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		_cam_yaw -= event.relative.x * 0.0025
+		_cam_pitch = clampf(_cam_pitch - event.relative.y * 0.0025, -0.9, 0.9)
+	elif event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_LEFT and state == "move":
+			_start_attack(false)
+		elif event.button_index == MOUSE_BUTTON_RIGHT and state == "move":
+			_start_attack(true)
+
+var _cam_yaw := 0.0
+var _cam_pitch := 0.0
+
+func _physics_process(delta: float) -> void:
+	if state == "dead":
+		return
+	stamina_timer += delta
+	if stamina_timer > STAMINA_DELAY:
+		stamina = minf(max_stamina, stamina + STAMINA_REGEN * delta)
+	mana = minf(max_mana, mana + MANA_REGEN * delta)
+
+	if Input.is_key_pressed(KEY_1): _select_weapon(0)
+	elif Input.is_key_pressed(KEY_2): _select_weapon(1)
+	elif Input.is_key_pressed(KEY_3): _select_weapon(2)
+	elif Input.is_key_pressed(KEY_4): _select_weapon(3)
+	if Input.is_key_pressed(KEY_Q) and state == "move":
+		_toggle_lock_on()
+
+	match state:
+		"move":
+			_move_state(delta)
+		"roll":
+			_roll_state(delta)
+		"attack", "bow", "cast":
+			state_time -= delta
+			if attack_armed and state_time < _armed_at:
+				attack_armed = false
+				_do_weapon_effect()
+			if state_time <= 0.0:
+				state = "move"
+		"drink":
+			state_time -= delta
+			if state_time <= 0.0:
+				state = "move"
+	_process_camera(delta)
+	move_and_slide()
+
+func _move_state(delta: float) -> void:
+	if not is_on_floor():
+		velocity.y -= GRAVITY * delta
+	var iv := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
+	if Input.is_key_pressed(KEY_A): iv.x -= 1
+	if Input.is_key_pressed(KEY_D): iv.x += 1
+	if Input.is_key_pressed(KEY_W): iv.y -= 1
+	if Input.is_key_pressed(KEY_S): iv.y += 1
+	var sprinting := Input.is_key_pressed(KEY_SHIFT) and iv != Vector2.ZERO and stamina > 1.0
+	if sprinting:
+		stamina = maxf(0.0, stamina - SPRINT_DRAIN * delta)
+		stamina_timer = 0.0
+	var speed := SPRINT_SPEED if sprinting else WALK_SPEED
+	var dir := (_basis_yaw() * Vector3(iv.x, 0, iv.y)).normalized() * speed
+	velocity.x = move_toward(velocity.x, dir.x, ACCEL * delta * speed)
+	velocity.z = move_toward(velocity.z, dir.z, ACCEL * delta * speed)
+	if iv != Vector2.ZERO and locked_target == null:
+		model.rotation.y = lerp_angle(model.rotation.y, atan2(velocity.x, velocity.z), 10.0 * delta)
+	elif locked_target != null:
+		model.rotation.y = lerp_angle(model.rotation.y, atan2(locked_target.global_position.x - global_position.x, locked_target.global_position.z - global_position.z), 12.0 * delta)
+
+	if Input.is_key_pressed(KEY_SPACE) and stamina >= ROLL_COST:
+		_start_roll(iv)
+	elif Input.is_key_pressed(KEY_F) and estus > 0 and hp < max_hp:
+		_drink()
+
+func _basis_yaw() -> Basis:
+	return Basis(Vector3.UP, _cam_yaw)
+
+func _start_roll(iv: Vector2) -> void:
+	stamina -= ROLL_COST
+	stamina_timer = 0.0
+	state = "roll"
+	state_time = 0.55
+	var d := Vector3(iv.x, 0, iv.y)
+	if d == Vector3.ZERO:
+		d = Vector3.FORWARD
+	roll_dir = (_basis_yaw() * d).normalized()
+	velocity.x = roll_dir.x * 9.5
+	velocity.z = roll_dir.z * 9.5
+	ifiv_immune = true
+
+var roll_dir := Vector3.FORWARD
+var ifiv_immune := false
+
+func _roll_state(delta: float) -> void:
+	state_time -= delta
+	if not is_on_floor():
+		velocity.y -= GRAVITY * delta
+	velocity.x = roll_dir.x * 9.5 * clampf(state_time / 0.55, 0.0, 1.0) + roll_dir.x * 2.0
+	velocity.z = roll_dir.z * 9.5 * clampf(state_time / 0.55, 0.0, 1.0) + roll_dir.z * 2.0
+	model.rotation.y = atan2(roll_dir.x, roll_dir.z)
+	if state_time <= 0.0:
+		ifiv_immune = false
+		state = "move"
+
+func _drink() -> void:
+	estus -= 1
+	state = "drink"
+	state_time = 0.6
+	hp = minf(max_hp, hp + 60.0)
+
+func _start_attack(heavy: bool) -> void:
+	var cost := HEAVY_COST if heavy else LIGHT_COST
+	if stamina < cost:
+		return
+	stamina -= cost
+	stamina_timer = 0.0
+	attack_heavy = heavy
+	attack_armed = true
+	if weapon == 2:
+		if mana < 15.0:
+			stamina += cost
+			return
+		mana -= 15.0
+		state = "bow"
+		state_time = 0.55
+		_armed_at = 0.3
+	elif weapon == 3:
+		if mana < 20.0:
+			stamina += cost
+			return
+		mana -= 20.0
+		state = "cast"
+		state_time = 0.7
+		_armed_at = 0.4
+	else:
+		state = "attack"
+		state_time = 0.5 if heavy else 0.38
+		_armed_at = state_time * 0.45
+		combo_step = (combo_step + 1) % 3
+
+var attack_heavy := false
+var _armed_at := 0.0
+
+func _do_weapon_effect() -> void:
+	if weapon == 0:
+		var dmg := 40.0 if attack_heavy else 24.0
+		_melee_hit(2.1, dmg)
+		_swing_fx(Color(0.9, 0.92, 1.0))
+	elif weapon == 1:
+		_melee_hit(3.1, 42.0)
+		_swing_fx(Color(0.9, 0.85, 0.7))
+	elif weapon == 2:
+		_shoot("arrow", 30.0, 34.0, Color(0.85, 0.8, 0.6))
+	elif weapon == 3:
+		_shoot("fireball", 46.0, 20.0, Color(1.0, 0.45, 0.1))
+
+func _melee_hit(reach: float, dmg: float) -> void:
+	var fwd := -model.global_transform.basis.z
+	fwd.y = 0
+	fwd = fwd.normalized()
+	for e in get_tree().get_nodes_in_group("enemies"):
+		var to_e: Vector3 = e.global_position - global_position
+		to_e.y = 0
+		if to_e.length() < reach and fwd.dot(to_e.normalized()) > 0.35:
+			e.take_hit(dmg, global_position)
+
+var _fx_pool: Array[MeshInstance3D] = []
+
+func _swing_fx(color: Color) -> void:
+	var mi := MeshInstance3D.new()
+	var mesh := TorusMesh.new()
+	mesh.inner_radius = 0.7
+	mesh.outer_radius = 1.0
+	mi.mesh = mesh
+	mi.material_override = _emissive(color)
+	mi.position = weapon_tip.global_position
+	mi.rotation_degrees = Vector3(70, model.rotation.y, 0)
+	get_parent().add_child(mi)
+	var tw := mi.create_tween()
+	tw.tween_property(mi, "scale", Vector3.ONE * 1.8, 0.18)
+	tw.parallel().tween_property(mi, "transparency", 1.0, 0.18)
+	tw.tween_callback(mi.queue_free)
+
+func _emissive(color: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.emission_enabled = true
+	m.emission = color
+	m.emission_energy_multiplier = 2.5
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color.a = 0.6
+	return m
+
+func _shoot(kind: String, dmg: float, speed: float, color: Color) -> void:
+	var proj := Area3D.new()
+	proj.set_script(preload("res://scripts/projectile.gd"))
+	proj.setup(dmg, speed, color, "enemies", kind)
+	get_parent().add_child(proj)
+	var tip := weapon_tip.global_position
+	tip.y = 1.3
+	proj.global_position = tip
+	var target_dir := -model.global_transform.basis.z
+	if locked_target != null:
+		target_dir = (locked_target.global_position + Vector3.UP - tip).normalized()
+	proj.dir = target_dir.normalized()
+
+# ---------------------------------------------------------------- lock-on & damage
+
+func _toggle_lock_on() -> void:
+	if locked_target != null and is_instance_valid(locked_target):
+		locked_target = null
+		return
+	var best: Node3D = null
+	var best_d := 26.0
+	for e in get_tree().get_nodes_in_group("enemies"):
+		var d: float = e.global_position.distance_to(global_position)
+		if d < best_d:
+			best_d = d
+			best = e
+	locked_target = best
+
+func _process_camera(_delta: float) -> void:
+	if locked_target != null and is_instance_valid(locked_target):
+		var look := locked_target.global_position - global_position
+		_cam_yaw = atan2(-look.x, -look.z) - PI
+	cam_pivot.rotation.y = _cam_yaw
+	cam_pivot.rotation.x = _cam_pitch
+
+func take_hit(dmg: float, from: Vector3) -> void:
+	if state == "dead" or ifiv_immune:
+		return
+	hp -= dmg
+	shake = 0.5
+	if hp <= 0.0:
+		_die()
+		return
+	velocity += (global_position - from).normalized() * 3.0
+	var tw := create_tween()
+	model.position.y = 0.05
+	tw.tween_property(model, "position:y", 0.02, 0.05)
+	tw.tween_property(model, "position:y", 0.05, 0.1)
+
+var shake := 0.0
+
+func _die() -> void:
+	state = "dead"
+	ifiv_immune = true
+	collision_layer = 0
+	var tw := create_tween()
+	tw.tween_property(model, "rotation_degrees:x", -90.0, 0.8)
+	died.emit()
