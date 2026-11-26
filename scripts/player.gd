@@ -42,6 +42,7 @@ var cam_pivot: Node3D
 var camera: Camera3D
 var model: Node3D
 var anim: AnimationPlayer
+var motor: Node
 var weapon_tip: Marker3D
 var sword_mesh: MeshInstance3D
 var spear_mesh: MeshInstance3D
@@ -88,6 +89,12 @@ func _ready() -> void:
 	cam_pivot.add_child(camera)
 	camera.current = true
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+	# Native C++ controller: movement, gravity, camera rig.
+	if ClassDB.class_exists("PlayerMotor"):
+		motor = ClassDB.instantiate("PlayerMotor")
+		add_child(motor)
+		motor.bind_nodes(self, model, cam_pivot, camera_rig)
 
 func _setup_mannequin() -> void:
 	var u1_scene: PackedScene = load("res://assets/animations/ual1.glb")
@@ -178,15 +185,21 @@ func touch_lock_on() -> void:
 		_toggle_lock_on()
 
 func touch_camera(dx: float, dy: float) -> void:
-	_cam_yaw -= dx * 0.006
-	_cam_pitch = clampf(_cam_pitch - dy * 0.006, -0.9, 0.9)
+	if motor != null:
+		motor.add_camera_delta(dx, dy, 0.006)
+	else:
+		_cam_yaw -= dx * 0.006
+		_cam_pitch = clampf(_cam_pitch - dy * 0.006, -0.9, 0.9)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if state == "dead":
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		_cam_yaw -= event.relative.x * 0.0025
-		_cam_pitch = clampf(_cam_pitch - event.relative.y * 0.0025, -0.9, 0.9)
+		if motor != null:
+			motor.add_camera_delta(event.relative.x, event.relative.y, 0.0025)
+		else:
+			_cam_yaw -= event.relative.x * 0.0025
+			_cam_pitch = clampf(_cam_pitch - event.relative.y * 0.0025, -0.9, 0.9)
 	elif event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_LEFT and state == "move":
 			_start_attack(false)
@@ -216,6 +229,7 @@ func _physics_process(delta: float) -> void:
 			_move_state(delta)
 		"roll":
 			_roll_state(delta)
+			move_and_slide()
 		"attack", "bow", "cast":
 			state_time -= delta
 			if attack_armed and state_time < _armed_at:
@@ -223,20 +237,15 @@ func _physics_process(delta: float) -> void:
 				_do_weapon_effect()
 			if state_time <= 0.0:
 				state = "move"
+			move_and_slide()
 		"drink":
 			state_time -= delta
 			if state_time <= 0.0:
 				state = "move"
+			move_and_slide()
 	_process_camera(delta)
-	move_and_slide()
 
 func _move_state(delta: float) -> void:
-	if is_on_floor():
-		velocity.y = -2.0
-	else:
-		var g := GRAVITY if velocity.y >= 0.0 else GRAVITY * FALL_GRAVITY_MULT
-		velocity.y = maxf(velocity.y - g * delta, -TERMINAL_FALL)
-	var accel := ACCEL_GROUND if is_on_floor() else ACCEL_AIR
 	var iv := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 	if Input.is_key_pressed(KEY_A): iv.x -= 1
 	if Input.is_key_pressed(KEY_D): iv.x += 1
@@ -248,15 +257,12 @@ func _move_state(delta: float) -> void:
 	if sprinting:
 		stamina = maxf(0.0, stamina - SPRINT_DRAIN * delta)
 		stamina_timer = 0.0
-	var speed := SPRINT_SPEED if sprinting else WALK_SPEED
-	var dir := (_basis_yaw() * Vector3(iv.x, 0, iv.y)).normalized() * speed
-	velocity.x = move_toward(velocity.x, dir.x, accel * delta * speed)
-	velocity.z = move_toward(velocity.z, dir.z, accel * delta * speed)
-	if iv != Vector2.ZERO and locked_target == null:
-		model.rotation.y = lerp_angle(model.rotation.y, atan2(velocity.x, velocity.z), 10.0 * delta)
-	elif locked_target != null:
-		model.rotation.y = lerp_angle(model.rotation.y, atan2(locked_target.global_position.x - global_position.x, locked_target.global_position.z - global_position.z), 12.0 * delta)
-	var planar := Vector2(velocity.x, velocity.z).length()
+
+	# All kinematics (gravity, acceleration, facing, move_and_slide) run in C++.
+	var planar := 0.0
+	if motor != null:
+		motor.tick(delta, iv, sprinting, locked_target)
+		planar = Vector2(velocity.x, velocity.z).length()
 	if planar > SPRINT_SPEED * 0.85:
 		_play("Sprint")
 	elif planar > 0.6:
@@ -270,6 +276,8 @@ func _move_state(delta: float) -> void:
 		_drink()
 
 func _basis_yaw() -> Basis:
+	if motor != null:
+		return Basis(Vector3.UP, motor.get_yaw())
 	return Basis(Vector3.UP, _cam_yaw)
 
 func _start_roll(iv: Vector2) -> void:
@@ -423,18 +431,20 @@ func _toggle_lock_on() -> void:
 			best = e
 	locked_target = best
 
-func _process_camera(_delta: float) -> void:
-	if locked_target != null and is_instance_valid(locked_target):
-		var look := locked_target.global_position - global_position
-		_cam_yaw = atan2(-look.x, -look.z) - PI
-	cam_pivot.rotation.y = _cam_yaw
-	cam_pivot.rotation.x = _cam_pitch
+func _process_camera(delta: float) -> void:
+	var target: Node3D = locked_target if locked_target != null and is_instance_valid(locked_target) else null
+	if motor != null:
+		motor.update_camera(delta, target)
+	else:
+		cam_pivot.rotation.y = _cam_yaw
+		cam_pivot.rotation.x = _cam_pitch
 
 func take_hit(dmg: float, from: Vector3) -> void:
 	if state == "dead" or ifiv_immune:
 		return
 	hp -= dmg
-	shake = 0.5
+	if motor != null:
+		motor.add_shake(0.5)
 	if hp <= 0.0:
 		_die()
 		return

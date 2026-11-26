@@ -1,2 +1,22 @@
+# Godot
 .godot/
-*.tmp
+
+# Build outputs
+build/
+export/
+
+# Native build artefacts (rebuild with scons)
+.sconsign.dblite
+godot-cpp/
+
+# Android gradle template working data
+android/build/.gradle/
+android/build/build/
+android/build/.cxx/
+android/build/local.properties
+
+# Keystore (regenerate locally)
+avalon-debug.keystore
+
+# native object files
+cpp/src/*.os

@@ -121,6 +121,16 @@ func _build_arena() -> void:
 	ground.material_override = _ground_material(Color(0.16, 0.15, 0.14))
 	root.add_child(ground)
 
+	var floor_body := StaticBody3D.new()
+	floor_body.name = "Floor"
+	var floor_shape := CollisionShape3D.new()
+	var floor_box := BoxShape3D.new()
+	floor_box.size = Vector3(120, 1.0, 120)
+	floor_shape.shape = floor_box
+	floor_shape.position.y = -0.5
+	floor_body.add_child(floor_shape)
+	root.add_child(floor_body)
+
 	var stone := _ground_material(Color(0.30, 0.29, 0.28), 0.8)
 	var ruin := _ground_material(Color(0.22, 0.20, 0.19), 0.9)
 	var rng := RandomNumberGenerator.new()
