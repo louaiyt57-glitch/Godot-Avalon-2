@@ -108,10 +108,7 @@ func _ready() -> void:
 	blob.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(blob)
 
-	sword_mesh = _weapon_mesh(Vector3(0.28, 0.95, 0.1), Vector3(0.06, 1.1, 0.02), Color(0.8, 0.8, 0.85), 0.9)
-	spear_mesh = _weapon_mesh(Vector3(0.3, 0.9, 0.0), Vector3(0.04, 0.04, 2.2), Color(0.6, 0.5, 0.4), 0.5)
-	bow_mesh = _weapon_mesh(Vector3(0.3, 1.0, 0.12), Vector3(0.03, 0.8, 0.06), Color(0.35, 0.26, 0.18), 0.8)
-	staff_mesh = _weapon_mesh(Vector3(0.3, 0.9, 0.1), Vector3(0.05, 1.6, 0.05), Color(0.24, 0.2, 0.3), 0.6)
+	_setup_weapons()
 	weapon_tip = Marker3D.new()
 	weapon_tip.position = Vector3(0.3, 1.3, 0.6)
 	model.add_child(weapon_tip)
@@ -168,6 +165,60 @@ func _play(anim_name: String, blend := 0.15, speed := 1.0) -> void:
 	if anim != null and anim.has_animation(anim_name) and anim.current_animation != anim_name:
 		anim.play(anim_name, blend, speed)
 
+var weapon_models: Array[Node3D] = []
+var hand_slot: BoneAttachment3D = null
+
+# Quaternius CC0 weapon meshes, parented to the mannequin's right hand bone.
+func _setup_weapons() -> void:
+	var paths := [
+		"res://assets/weapons/Sword_Big.glb",
+		"res://assets/weapons/Spear.glb",
+		"res://assets/weapons/Bow_Wooden.glb",
+		"res://assets/weapons/Book1_Open.glb",
+	]
+	# local grip transform per weapon: position, rotation (deg), uniform scale
+	var fits := [
+		[Vector3(0, 0.04, 0), Vector3(0, 0, 0), 1.0],
+		[Vector3(0, 0.04, 0), Vector3(90, 0, 0), 1.0],
+		[Vector3(0, 0.02, 0.05), Vector3(0, 0, 0), 1.0],
+		[Vector3(0, 0.03, 0.02), Vector3(-70, 0, 0), 1.0],
+	]
+	var u1_root: Node3D = model.get_child(0)
+	var skel: Skeleton3D = u1_root.find_child("Skeleton3D", true, false)
+	var parent: Node3D = u1_root
+	if skel != null:
+		for bi in skel.get_bone_count():
+			if skel.get_bone_name(bi) == "DEF-hand.R":
+				hand_slot = BoneAttachment3D.new()
+				hand_slot.bone_name = "DEF-hand.R"
+				skel.add_child(hand_slot)
+				parent = hand_slot
+				break
+	for i in paths.size():
+		var ps: PackedScene = load(paths[i])
+		var node: Node3D = ps.instantiate() if ps != null else null
+		if node == null:
+			# fallback: keep a small placeholder box so visibility logic holds
+			var mi := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = Vector3(0.06, 0.9, 0.06)
+			mi.mesh = bm
+			node = mi
+		node.position = fits[i][0]
+		node.rotation_degrees = fits[i][1]
+		node.scale = Vector3.ONE * fits[i][2]
+		parent.add_child(node)
+		weapon_models.append(node)
+		# spellbook: glowing pages for a magical look
+		if i == 3:
+			for m in node.find_children("*", "MeshInstance3D", true, false):
+				var mat := StandardMaterial3D.new()
+				mat.albedo_color = Color(0.5, 0.35, 0.8)
+				mat.emission_enabled = true
+				mat.emission = Color(0.6, 0.3, 1.0)
+				mat.emission_energy_multiplier = 1.6
+				(m as MeshInstance3D).material_override = mat
+
 func _weapon_mesh(pos: Vector3, sz: Vector3, color: Color, metal: float) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var bm := BoxMesh.new()
@@ -184,10 +235,8 @@ func _weapon_mesh(pos: Vector3, sz: Vector3, color: Color, metal: float) -> Mesh
 
 func _select_weapon(i: int) -> void:
 	weapon = i
-	sword_mesh.visible = i == 0
-	spear_mesh.visible = i == 1
-	bow_mesh.visible = i == 2
-	staff_mesh.visible = i == 3
+	for w in weapon_models.size():
+		weapon_models[w].visible = w == i
 
 # ---------------------------------------------------------------- input
 
@@ -424,7 +473,7 @@ func _start_attack(heavy: bool) -> bool:
 		state = "bow"
 		state_time = 0.55
 		_armed_at = 0.3
-		_play("Spell_Simple_Shoot", 0.05, 1.6)
+		_play("Pistol_Aim_Neutral", 0.08, 1.5)
 	elif weapon == 3:
 		state = "cast"
 		state_time = 0.7
@@ -434,11 +483,15 @@ func _start_attack(heavy: bool) -> bool:
 		state = "attack"
 		state_time = 0.5 if heavy else 0.38
 		_armed_at = state_time * 0.45
-		combo_step = (combo_step + 1) % 3
-		if heavy:
-			_play("Sword_Regular_B", 0.05)
+		if weapon == 1:
+			combo_step = (combo_step + 1) % 2
+			_play("Punch_Cross" if combo_step == 0 else "Punch_Jab", 0.05, 1.15)
+		elif heavy:
+			combo_step = (combo_step + 1) % 3
+			_play("Sword_Attack_RM", 0.05)
 		else:
-			_play("Sword_Attack", 0.05)
+			combo_step = (combo_step + 1) % 3
+			_play(["Sword_Regular_A", "Sword_Regular_B", "Sword_Regular_C"][combo_step], 0.05, 1.3)
 	return true
 
 var attack_heavy := false
@@ -453,8 +506,10 @@ func _do_weapon_effect() -> void:
 		_melee_hit(3.1, 42.0)
 		_swing_fx(Color(0.9, 0.85, 0.7))
 	elif weapon == 2:
+		_play("Pistol_Shoot", 0.03, 1.8)
 		_shoot("arrow", 30.0, 34.0, Color(0.85, 0.8, 0.6))
 	elif weapon == 3:
+		_play("Spell_Simple_Shoot", 0.03, 1.5)
 		_shoot("fireball", 46.0, 20.0, Color(1.0, 0.45, 0.1))
 
 func _melee_hit(reach: float, dmg: float) -> void:

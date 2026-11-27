@@ -1,0 +1,2 @@
+Weapon models: Quaternius Ultimate / Medieval weapons & RPG items packs.
+License: CC0 (https://quaternius.com). Source mirror: trebeljahr/quaternius-showcase (GitHub).
