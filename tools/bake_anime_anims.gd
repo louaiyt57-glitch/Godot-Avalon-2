@@ -3,9 +3,9 @@ extends SceneTree
 ## character's VRM skeleton ("J_Bip_*" rig) as one AnimationLibrary.
 ## Run headless: godot --headless --path . -s tools/bake_anime_anims.gd
 
-const TARGET := "res://assets/characters/player_anime.glb"
-const SOURCES := ["res://assets/animations/ual1.glb", "res://assets/animations/ual2.glb"]
-const OUT := "res://assets/animations/anime_anims.tres"
+const TARGET := "res://assets/animations/ual1.glb"
+const SOURCES := ["res://assets/animations/ual2.glb"]
+const OUT := "res://assets/animations/ual2_on_ual1.tres"
 const FPS := 24
 # Only the clips the game actually plays (plus generic locomotion variants).
 const KEEP := [
@@ -50,6 +50,7 @@ static func bone_map() -> Dictionary:
 	return m
 
 var tgt_skel: Skeleton3D
+var skel_base := "Skeleton3D"
 var rest_local: Array = []
 var rest_global: Array = []
 var parent_idx: Array = []
@@ -90,6 +91,8 @@ func _initialize() -> void:
 		print("BAKE FAIL: no skeleton in target")
 		quit()
 		return
+	skel_base = str(troot.get_path_to(tgt_skel))
+	print("SKEL_BASE=", skel_base)
 	var n := tgt_skel.get_bone_count()
 	rest_local.resize(n)
 	rest_global.resize(n)
@@ -117,6 +120,8 @@ func _initialize() -> void:
 			sindex[sskel.get_bone_name(i)] = i
 		for k in map:
 			var t: int = tgt_skel.find_bone(map[k])
+			if t < 0:
+				t = tgt_skel.find_bone(k)  # target already uses the DEF- rig
 			var s: int = _find_src(sindex, k)
 			if t >= 0 and s >= 0:
 				src_of[t] = s
@@ -126,7 +131,9 @@ func _initialize() -> void:
 			sroot.queue_free()
 			continue
 		src_hips_rest = sskel.get_bone_global_rest(hips_s)
-		var tgt_hips := tgt_skel.find_bone("J_Bip_C_Hips")
+		var tgt_hips: int = tgt_skel.find_bone("J_Bip_C_Hips")
+		if tgt_hips < 0:
+			tgt_hips = tgt_skel.find_bone("DEF-hips")
 		corr = (rest_global[tgt_hips].basis * src_hips_rest.basis.inverse()).orthonormalized()
 		hip_scale = rest_global[tgt_hips].origin.y / src_hips_rest.origin.y
 
@@ -158,6 +165,9 @@ func _bake(sap: AnimationPlayer, sskel: Skeleton3D, src_anim: Animation, aname: 
 	out.length = dur
 	out.loop_mode = src_anim.loop_mode
 	# rotation track per mapped target bone, position track for the hips
+	var hips_target: int = tgt_skel.find_bone("J_Bip_C_Hips")
+	if hips_target < 0:
+		hips_target = tgt_skel.find_bone("DEF-hips")
 	var rot_tracks := {}
 	var pos_track := -1
 	var hips_t := -1
@@ -165,14 +175,14 @@ func _bake(sap: AnimationPlayer, sskel: Skeleton3D, src_anim: Animation, aname: 
 		if src_of[t] < 0:
 			continue
 		var bname := tgt_skel.get_bone_name(t)
-		if tgt_skel.find_bone("J_Bip_C_Hips") == t:
+		if t == hips_target:
 			hips_t = t
 		rot_tracks[t] = out.add_track(Animation.TYPE_ROTATION_3D)
-		out.track_set_path(rot_tracks[t], NodePath("Skeleton3D:" + bname))
+		out.track_set_path(rot_tracks[t], NodePath(skel_base + ":" + bname))
 		out.track_set_interpolation_type(rot_tracks[t], Animation.INTERPOLATION_LINEAR)
 		if hips_t == t:
 			pos_track = out.add_track(Animation.TYPE_POSITION_3D)
-			out.track_set_path(pos_track, NodePath("Skeleton3D:" + bname))
+			out.track_set_path(pos_track, NodePath(skel_base + ":" + bname))
 			out.track_set_interpolation_type(pos_track, Animation.INTERPOLATION_LINEAR)
 	sap.play(aname)
 	for f in frames + 1:

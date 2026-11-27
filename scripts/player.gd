@@ -141,21 +141,7 @@ func _ready() -> void:
 		add_child(hitstop)
 
 func _setup_mannequin() -> void:
-	# Anime character (VRoid sample model) driven by animations retargeted
-	# from the Quaternius UAL rig by tools/bake_anime_anims.gd.
-	var aps: PackedScene = load("res://assets/characters/player_anime.glb")
-	var baked = load("res://assets/animations/anime_anims.tres")
-	if aps != null and baked != null:
-		var body: Node3D = aps.instantiate()
-		body.rotation.y = PI  # VRM rig faces -Z; the motor turns +Z forward
-		model.add_child(body)
-		anim = AnimationPlayer.new()
-		anim.name = "AnimeAnims"
-		body.add_child(anim)
-		anim.root_node = anim.get_path_to(body)
-		anim.add_animation_library("", baked)
-		anim.play("Idle")
-		return
+	# Original animated mannequin: its own rig already matches the UAL clips.
 	var u1_scene: PackedScene = load("res://assets/animations/ual1.glb")
 	if u1_scene == null:
 		return
@@ -165,16 +151,13 @@ func _setup_mannequin() -> void:
 	if anim == null:
 		return
 	anim.root_node = anim.get_parent().get_path()
-	var u2_scene: PackedScene = load("res://assets/animations/ual2.glb")
-	if u2_scene != null:
-		var u2_root: Node3D = u2_scene.instantiate()
-		var u2_anim: AnimationPlayer = u2_root.find_child("AnimationPlayer", true, false)
-		if u2_anim != null:
-			var lib := anim.get_animation_library("")
-			for a in u2_anim.get_animation_list():
-				if not lib.has_animation(a):
-					lib.add_animation(a, u2_anim.get_animation(a))
-		u2_root.queue_free()
+	# ual2 clips (sword combo, throw, ...) retargeted onto this rig: their raw
+	# track paths point at ual2's own Armature, so they never played before.
+	var baked = load("res://assets/animations/ual2_on_ual1.tres")
+	if baked != null:
+		var lib := anim.get_animation_library("")
+		for a in baked.get_animation_list():
+			lib.add_animation(a, baked.get_animation(a))
 	anim.play("Idle")
 
 func _play(anim_name: String, blend := 0.15, speed := 1.0) -> void:
@@ -418,7 +401,8 @@ func _move_state(delta: float) -> void:
 	var planar := 0.0
 	iv = iv.limit_length(1.0)
 	# smooth the raw finger vector so direction changes ease in
-	smooth_iv = smooth_iv.lerp(iv, minf(1.0, delta * 14.0))
+	# fast enough to feel direct, gentle enough to stop joystick jitter
+	smooth_iv = smooth_iv.lerp(iv, minf(1.0, delta * 26.0))
 	if smooth_iv.length() < 0.06:
 		smooth_iv = Vector2.ZERO
 	if motor != null:
