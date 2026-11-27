@@ -56,11 +56,9 @@ func _build_ui() -> void:
 	# --- action buttons ---
 	# Left thumb: ROLL sits beside the joystick zone (move + dodge together).
 	_button(Vector2(230, -130), "ROLL", Color(0.5, 0.5, 0.6, 0.55), func() -> void: player.touch_roll())
-	# Right thumb: primary cluster, primary bigger and lowest.
+	# Right thumb: ATK attacks with the equipped weapon (melee, arrow or spell).
 	_button(Vector2(-110, -110), "ATK", Color(0.9, 0.3, 0.2, 0.62), func() -> void: player.touch_light(), 96)
 	_button(Vector2(-220, -190), "HVY", Color(0.85, 0.5, 0.15, 0.55), func() -> void: player.touch_heavy(), 76)
-	_button(Vector2(-100, -236), "MAG", Color(0.4, 0.45, 0.9, 0.55), func() -> void: player.touch_cast(), 68)
-	_button(Vector2(-330, -110), "BOW", Color(0.3, 0.7, 0.4, 0.55), func() -> void: player.touch_bow(), 68)
 	_button(Vector2(-110, -352), "LOCK", Color(0.7, 0.7, 0.8, 0.5), func() -> void: player.touch_lock_on(), 62)
 	# EST far top-left of the cluster: hard to fat-finger.
 	_button(Vector2(-352, -240), "EST", Color(0.9, 0.7, 0.2, 0.5), func() -> void: player.touch_estus(), 62)
@@ -73,8 +71,16 @@ func _button(pos: Vector2, label: String, color: Color, action: Callable, size: 
 	var b := Button.new()
 	b.text = label
 	b.flat = false
-	b.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	b.position = pos
+	# absolute placement: anchor presets + manual position re-fired on every
+	# viewport resize, which made buttons jump, vanish or double-fire
+	b.anchor_left = 1.0
+	b.anchor_right = 1.0
+	b.anchor_top = 1.0
+	b.anchor_bottom = 1.0
+	b.offset_left = pos.x - size / 2.0
+	b.offset_top = pos.y - size / 2.0
+	b.offset_right = pos.x + size / 2.0
+	b.offset_bottom = pos.y + size / 2.0
 	b.custom_minimum_size = Vector2(size, size)
 	b.add_theme_font_size_override("font_size", size / 3)
 	var sb := StyleBoxFlat.new()
@@ -85,8 +91,7 @@ func _button(pos: Vector2, label: String, color: Color, action: Callable, size: 
 	sbp.bg_color = Color(color.r, color.g, color.b, 0.75)
 	b.add_theme_stylebox_override("pressed", sbp)
 	b.mouse_filter = Control.MOUSE_FILTER_STOP
-	# Fire on touch-down (not release) and from raw touch events so buttons
-	# keep working when another finger (joystick/camera) is already down.
+	# single fire path: touch-down only (mouse emulation is disabled)
 	b.gui_input.connect(func(ev: InputEvent) -> void:
 		if ev is InputEventScreenTouch and ev.pressed:
 			b.add_theme_stylebox_override("normal", b.get_theme_stylebox("pressed"))
@@ -94,7 +99,6 @@ func _button(pos: Vector2, label: String, color: Color, action: Callable, size: 
 			get_tree().create_timer(0.12).timeout.connect(func() -> void:
 				if is_instance_valid(b):
 					b.remove_theme_stylebox_override("normal")))
-	b.pressed.connect(action)
 	add_child(b)
 	return b
 

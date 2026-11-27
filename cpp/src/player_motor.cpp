@@ -79,7 +79,11 @@ double PlayerMotor::tick(double delta, const Vector2 &input, bool sprinting, Nod
 		} else if (input.length_squared() > 0.0) {
 			Vector3 v = body->get_velocity();
 			if (Vector2(v.x, v.z).length() > 0.1) {
-				model->set_rotation(Vector3(0, Math::atan2(v.x, v.z), 0));
+				// smooth turn instead of snapping to the velocity direction
+				const double target = Math::atan2(v.x, v.z);
+				const double cur = (double)model->get_rotation().y;
+				double diff = Math::wrapf(target - cur, -Math_PI, Math_PI);
+				model->set_rotation(Vector3(0, cur + diff * (float)MIN(1.0, delta * 12.0), 0));
 			}
 		}
 	}

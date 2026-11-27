@@ -140,9 +140,19 @@ func _build_arena() -> void:
 		var a := TAU * float(i) / 40.0 + rng.randf_range(-0.2, 0.2)
 		var r := rng.randf_range(14.0, 48.0)
 		var h := rng.randf_range(2.5, 9.0)
-		_box(Vector3(cos(a) * r, h * 0.5, sin(a) * r),
-			Vector3(rng.randf_range(1.2, 2.4), h, rng.randf_range(1.2, 2.4)),
-			ruin if rng.randf() < 0.5 else stone, root)
+		var sz := Vector3(rng.randf_range(1.2, 2.4), h, rng.randf_range(1.2, 2.4))
+		var p := Vector3(cos(a) * r, h * 0.5, sin(a) * r)
+		_box(p, sz, ruin if rng.randf() < 0.5 else stone, root)
+		# static collision so the player is blocked and the C++ camera
+		# occlusion raycast can pull the camera in front of the pillar
+		var pb := StaticBody3D.new()
+		pb.position = p
+		var pshape := CollisionShape3D.new()
+		var pbox := BoxShape3D.new()
+		pbox.size = sz
+		pshape.shape = pbox
+		pb.add_child(pshape)
+		root.add_child(pb)
 	for i in 12:
 		var a2 := TAU * float(i) / 12.0
 		_box(Vector3(cos(a2) * 55.0, 3.0, sin(a2) * 55.0), Vector3(2.5, 6.0, 2.5), stone, root)
@@ -257,8 +267,8 @@ func _build_ui() -> void:
 
 	overlay = ColorRect.new()
 	overlay.color = Color(0, 0, 0, 0)
-	overlay.position = Vector2.ZERO
-	overlay.size = Vector2(1280, 720)
+	# full-screen: a fixed 1280x720 rect left an uncovered red strip on phones
+	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	overlay.visible = false
 	ui.add_child(overlay)
 	overlay_label = Label.new()
@@ -307,7 +317,7 @@ func _process(delta: float) -> void:
 		mp_fill.color = Color(0.22, 0.34, 0.62).lerp(Color(0.6, 0.6, 0.65), pulse)
 	else:
 		mp_fill.color = Color(0.22, 0.34, 0.62)
-	hp_text.text = "%d / %d" % [ceili(player.hp), int(player.max_hp)]
+	hp_text.text = "%d / %d" % [maxi(ceili(player.hp), 0), int(player.max_hp)]
 	estus_label.text = "ESTUS  ×%d" % player.estus
 	if boss != null:
 		boss_bar_fill.size.x = 876.0 * clampf(boss.hp / boss.max_hp, 0.0, 1.0)

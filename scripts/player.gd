@@ -243,6 +243,7 @@ func _select_weapon(i: int) -> void:
 # ---------------------------------------------------------------- input
 
 var touch_iv := Vector2.ZERO
+var smooth_iv := Vector2.ZERO
 var touch_sprint := false
 # input buffering: remember queued actions while busy (touch latency compensator)
 var buffer_action := ""   # "light" | "heavy" | "roll"
@@ -274,26 +275,6 @@ func touch_heavy() -> void:
 		return
 	buffer_action = "heavy"
 	buffer_time = BUFFER_WINDOW
-
-func touch_bow() -> void:
-	if state != "move":
-		buffer_action = "bow"
-		buffer_time = BUFFER_WINDOW
-		return
-	_select_weapon(2)
-	if not _start_attack(false):
-		buffer_action = "bow"
-		buffer_time = BUFFER_WINDOW
-
-func touch_cast() -> void:
-	if state != "move":
-		buffer_action = "cast"
-		buffer_time = BUFFER_WINDOW
-		return
-	_select_weapon(3)
-	if not _start_attack(false):
-		buffer_action = "cast"
-		buffer_time = BUFFER_WINDOW
 
 func touch_weapon(i: int) -> void:
 	_select_weapon(i)
@@ -383,9 +364,9 @@ func _flush_buffer() -> void:
 		"heavy":
 			_start_attack(true)
 		"bow":
-			touch_bow()
+			_start_attack(false)
 		"cast":
-			touch_cast()
+			_start_attack(false)
 		"roll":
 			if stamina >= ROLL_COST:
 				_start_roll(touch_iv)
@@ -406,8 +387,13 @@ func _move_state(delta: float) -> void:
 
 	# All kinematics (gravity, acceleration, facing, move_and_slide) run in C++.
 	var planar := 0.0
+	iv = iv.limit_length(1.0)
+	# smooth the raw finger vector so direction changes ease in
+	smooth_iv = smooth_iv.lerp(iv, minf(1.0, delta * 14.0))
+	if smooth_iv.length() < 0.06:
+		smooth_iv = Vector2.ZERO
 	if motor != null:
-		motor.tick(delta, iv, sprinting, locked_target)
+		motor.tick(delta, smooth_iv, sprinting, locked_target)
 		planar = Vector2(velocity.x, velocity.z).length()
 	if planar > SPRINT_SPEED * 0.85:
 		_play("Sprint")
@@ -620,6 +606,7 @@ func take_hit(dmg: float, from: Vector3) -> void:
 	if combat != null and combat.is_invulnerable():
 		return
 	hp -= dmg
+	hp = maxf(hp, 0.0)  # never display or store negative health
 	if motor != null:
 		motor.add_shake(0.5)
 	if hp <= 0.0:
