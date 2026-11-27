@@ -191,26 +191,36 @@ func _setup_weapons() -> void:
 		"res://assets/weapons/Bow_Wooden.glb",
 		"res://assets/weapons/Book1_Open.glb",
 	]
-	# local grip transform per weapon: position, rotation (deg), uniform scale.
-	# Quaternius props are authored big; unscaled they pierce the camera and
-	# read as a pillar stuck to the screen.
+	# local grip transform per weapon: position, rotation (deg), scale.
+	# Bow lives in the LEFT hand (drawn with the right); the rest in the right.
 	var fits := [
-		[Vector3(0, 0.04, 0), Vector3(0, 0, 0), 0.45],
-		[Vector3(0, 0.04, 0), Vector3(90, 0, 0), 0.35],
-		[Vector3(0, 0.02, 0.05), Vector3(0, 0, 0), 0.45],
-		[Vector3(0, 0.03, 0.02), Vector3(-70, 0, 0), 0.4],
+		[Vector3(0, 0.04, 0), Vector3(0, 0, 0), 0.42],
+		[Vector3(0, 0.04, 0), Vector3(90, 0, 0), 0.5],
+		[Vector3(0, 0.03, 0.04), Vector3(0, 90, 0), 0.5],
+		[Vector3(0, 0.03, 0.02), Vector3(-70, 0, 0), 0.35],
 	]
 	var hand_bone := "J_Bip_R_Hand"
+	var left_hand_bone := "J_Bip_L_Hand"
 	var u1_root: Node3D = model.get_child(0)
 	var skel: Skeleton3D = u1_root.find_child("Skeleton3D", true, false)
-	var parent: Node3D = u1_root
+	var parents: Array[Node3D] = [u1_root, u1_root, u1_root, u1_root]
 	if skel != null:
 		if skel.find_bone(hand_bone) < 0:
 			hand_bone = "DEF-hand.R"  # fallback mannequin rig
+			left_hand_bone = "DEF-hand.L"
+		if skel.find_bone(left_hand_bone) < 0:
+			left_hand_bone = hand_bone
 		hand_slot = BoneAttachment3D.new()
 		hand_slot.bone_name = hand_bone
 		skel.add_child(hand_slot)
-		parent = hand_slot
+		var left_slot := BoneAttachment3D.new()
+		left_slot.bone_name = left_hand_bone
+		skel.add_child(left_slot)
+		# weapon order: sword, spear, bow, spellbook
+		parents[0] = hand_slot
+		parents[1] = hand_slot
+		parents[2] = left_slot
+		parents[3] = hand_slot
 	for i in paths.size():
 		var ps: PackedScene = load(paths[i])
 		var node: Node3D = ps.instantiate() if ps != null else null
@@ -224,7 +234,7 @@ func _setup_weapons() -> void:
 		node.position = fits[i][0]
 		node.rotation_degrees = fits[i][1]
 		node.scale = Vector3.ONE * fits[i][2]
-		parent.add_child(node)
+		parents[i].add_child(node)
 		weapon_models.append(node)
 		# spellbook: glowing pages for a magical look
 		if i == 3:
@@ -476,7 +486,7 @@ func _start_attack(heavy: bool) -> bool:
 		state = "bow"
 		state_time = 0.55
 		_armed_at = 0.3
-		_play("Pistol_Aim_Neutral", 0.08, 1.5)
+		_play("Spell_Simple_Idle", 0.1, 1.0)
 	elif weapon == 3:
 		state = "cast"
 		state_time = 0.7
@@ -490,15 +500,10 @@ func _start_attack(heavy: bool) -> bool:
 			combo_step = (combo_step + 1) % 2
 			_play("Punch_Cross" if combo_step == 0 else "Punch_Jab", 0.05, 1.15)
 		elif heavy:
-			combo_step = (combo_step + 1) % 3
-			_play("Sword_Attack_RM", 0.05)
+			_play("Sword_Dash_RM", 0.05, 1.1)
 		else:
 			combo_step = (combo_step + 1) % 3
-			var combo := ["Sword_Attack", "Sword_Attack_RM", "Sword_Attack"]
-			var want: String = combo[combo_step]
-			if anim != null and anim.has_animation("Sword_Regular_B") and combo_step == 1:
-				want = "Sword_Regular_B"
-			_play(want, 0.05, 1.3)
+			_play(["Sword_Regular_A", "Sword_Regular_B", "Sword_Regular_C"][combo_step], 0.05, 1.2)
 	return true
 
 var attack_heavy := false
@@ -513,7 +518,7 @@ func _do_weapon_effect() -> void:
 		_melee_hit(3.1, 42.0)
 		_swing_fx(Color(0.9, 0.85, 0.7))
 	elif weapon == 2:
-		_play("Pistol_Shoot", 0.03, 1.8)
+		_play("OverhandThrow", 0.03, 1.4)
 		_shoot("arrow", 30.0, 34.0, Color(0.85, 0.8, 0.6))
 	elif weapon == 3:
 		_play("Spell_Simple_Shoot", 0.03, 1.5)

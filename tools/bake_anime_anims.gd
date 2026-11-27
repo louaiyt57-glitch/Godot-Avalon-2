@@ -11,6 +11,7 @@ const FPS := 24
 const KEEP := [
 	"Idle", "Walk", "Jog", "Sprint", "Roll", "Jump", "Hit", "Death",
 	"Sword", "Punch", "Pistol", "Spell", "Crouch", "Interact", "PickUp",
+	"OverhandThrow",
 ]
 
 static func bone_map() -> Dictionary:
@@ -61,12 +62,18 @@ var src_hips_rest: Transform3D
 static func _find_src(sindex: Dictionary, key: String) -> int:
 	if sindex.has(key):
 		return sindex[key]
-	var short := key.replace("DEF-", "").to_lower()
+	var short := key.replace("DEF-", "").to_lower().replace(".", "_")
+	# UE-style rig used by ual2: upper_arm.L -> upperarm_l, spine.001 -> spine_01
+	var ue := short.replace("upper_arm", "upperarm").replace("lower_arm", "lowerarm")
+	ue = ue.replace("spine.00", "spine_0").replace("_001", "_01").replace("_002", "_02").replace("_003", "_03")
+	ue = ue.replace("hips", "pelvis").replace("clavicle", "clavicle").replace("shoulder", "clavicle")
+	ue = ue.replace("shin", "calf").replace("toe", "ball")
 	for k in sindex:
 		var n: String = str(k).to_lower()
-		if n.begins_with("def-"):
-			n = n.substr(4)
-		if n == short:
+		for p in ["def-", "org-", "j_bip_"]:
+			if n.begins_with(p):
+				n = n.substr(p.length())
+		if n == short or n == ue:
 			return sindex[k]
 	return -1
 
