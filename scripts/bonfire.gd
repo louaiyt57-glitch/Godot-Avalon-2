@@ -53,5 +53,9 @@ func _process(_delta: float) -> void:
 		p.stamina = p.max_stamina
 		p.mana = p.max_mana
 		p.estus = 3
+		# resting also calls the knights back to their posts (not the boss)
+		var game := get_parent()
+		if game != null and game.has_method("_respawn_enemies"):
+			game._respawn_enemies()
 	elif global_position.distance_to(p.global_position) > 8.0:
 		restocked = false

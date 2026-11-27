@@ -724,3 +724,19 @@ func _die() -> void:
 	collision_layer = 0
 	_play("Death01", 0.1)
 	died.emit()
+
+## Back to the bonfire after death: full resources, standing, hittable again.
+func revive(pos: Vector3) -> void:
+	global_position = pos
+	velocity = Vector3.ZERO
+	hp = max_hp
+	stamina = max_stamina
+	mana = max_mana
+	if combat != null:
+		combat.focus = combat.max_focus
+	estus = 3
+	model.rotation = Vector3.ZERO
+	dead_immune = false
+	collision_layer = 1
+	state = "move"
+	_play("Idle", 0.1)

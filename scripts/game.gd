@@ -27,6 +27,12 @@ var overlay_label: Label
 var estus_label: Label
 var pause_panel: Control
 var ui_font: FontFile
+var boss_defeated := false
+const ENEMY_SPOTS := [
+	Vector3(-10, 1, -6), Vector3(10, 1, -6), Vector3(-16, 1, 6),
+	Vector3(16, 1, 6), Vector3(0, 1, 2), Vector3(-22, 1, -18),
+	Vector3(22, 1, -18), Vector3(-8, 1, 18), Vector3(8, 1, 18),
+]
 
 func _ready() -> void:
 	_build_environment()
@@ -48,29 +54,77 @@ func report_player_death() -> void:
 	show_overlay("YOU DIED", Color(0.55, 0.08, 0.08))
 	# let the death animation finish before freezing the world behind the menu
 	await get_tree().create_timer(1.5).timeout
-	_show_restart()
+	_drop_souls()
+	_show_restart(true)
 
 ## A dead player is lying on the floor with nothing to press: offer the way
-## back instead of leaving them there.
-func _show_restart() -> void:
+## back instead of leaving them there. With bloodstain=true the menu also
+## offers the walk back to the bonfire, keeping the dropped souls alive.
+func _show_restart(bloodstain := false) -> void:
 	if pause_panel == null:
-		call_deferred("_show_restart")
+		call_deferred("_show_restart", bloodstain)
 		return
 	pause_panel.visible = true
 	get_tree().paused = true
 	var box: VBoxContainer = pause_panel.get_child(0)
+	var has_return := false
 	for c in box.get_children():
 		if c.has_meta("resume"):
 			c.visible = false
 		elif c.has_meta("title"):
-			c.text = "لقد متّ"
-		elif c.has_meta("restart"):
-			return
+			c.text = "لقد متّ" if bloodstain else "إيقاف مؤقت"
+		elif c.has_meta("return"):
+			has_return = true
+			c.visible = bloodstain
+	if bloodstain and not has_return:
+		var back := _menu_button("العودة إلى النار", Color(0.35, 0.3, 0.2, 0.9), _respawn)
+		back.set_meta("return", true)
+		box.add_child(back)
+
+## Souls belong where the player fell: pile them into an orb at the death
+## spot, empty the counter, and let the walk back earn them again.
+func _drop_souls() -> void:
+	if souls <= 0 or player == null:
+		return
+	var orb := Area3D.new()
+	orb.set_script(preload("res://scripts/soul_orb.gd"))
+	orb.amount = souls
+	add_child(orb)
+	orb.global_position = player.global_position + Vector3(0, 0.2, 0)
+	souls = 0
+	souls_label.text = "SOULS  0"
+
+## Bonfire respawn: resources back, world (minus the orb) untouched.
+func _respawn() -> void:
+	get_tree().paused = false
+	overlay.visible = false
+	game_over = false
+	pause_panel.visible = false
+	var box: VBoxContainer = pause_panel.get_child(0)
+	for c in box.get_children():
+		if c.has_meta("resume"):
+			c.visible = true
+		elif c.has_meta("return"):
+			c.visible = false
+		elif c.has_meta("title"):
+			c.text = "إيقاف مؤقت"
+	player.revive(Vector3(0, 0.5, -20))
+	_respawn_enemies()
+	if boss_defeated:
+		return
+	if boss == null or not is_instance_valid(boss) or boss.state == "dead":
+		boss = CharacterBody3D.new()
+		boss.set_script(BossScript)
+		boss.position = Vector3(0, 1, 34)
+		add_child(boss)
+		boss.engaged.connect(_on_boss_engaged)
+		boss.defeated.connect(report_victory)
 
 func report_victory() -> void:
 	if game_over:
 		return
 	game_over = true
+	boss_defeated = true
 	show_overlay("GREAT ENEMY FELLED", Color(0.75, 0.6, 0.2))
 	_show_restart()
 
@@ -199,16 +253,28 @@ func _spawn_player() -> void:
 	add_child(touch_layer)
 
 func _spawn_enemies() -> void:
-	var spots := [
-		Vector3(-10, 1, -6), Vector3(10, 1, -6), Vector3(-16, 1, 6),
-		Vector3(16, 1, 6), Vector3(0, 1, 2), Vector3(-22, 1, -18),
-		Vector3(22, 1, -18), Vector3(-8, 1, 18), Vector3(8, 1, 18),
-	]
-	for pos in spots:
-		var e := CharacterBody3D.new()
-		e.set_script(EnemyScript)
-		e.position = pos
-		add_child(e)
+	for pos in ENEMY_SPOTS:
+		_spawn_knight(pos)
+
+func _spawn_knight(pos: Vector3) -> void:
+	var e := CharacterBody3D.new()
+	e.set_script(EnemyScript)
+	e.position = pos
+	e.set_meta("home", pos)
+	add_child(e)
+
+## Re-fills every spot whose knight is gone (dead knights leave the
+## "enemies" group, so their spot frees up for the bonfire or a death
+## respawn to call this).
+func _respawn_enemies() -> void:
+	for pos in ENEMY_SPOTS:
+		var occupied := false
+		for e in get_tree().get_nodes_in_group("enemies"):
+			if is_instance_valid(e) and e.has_meta("home") and e.get_meta("home").distance_to(pos) < 0.5:
+				occupied = true
+				break
+		if not occupied:
+			_spawn_knight(pos)
 
 func _spawn_boss() -> void:
 	boss = CharacterBody3D.new()
