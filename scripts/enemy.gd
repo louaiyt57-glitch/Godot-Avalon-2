@@ -19,6 +19,7 @@ var state := "idle"  # idle, chase, windup, attack, recover, stagger, dead
 var state_time := 0.0
 var player: Node3D = null
 var model: Node3D
+var actor: Node3D = null
 var body_mat: StandardMaterial3D
 
 func _ready() -> void:
@@ -54,17 +55,15 @@ func _ready() -> void:
 
 	model = Node3D.new()
 	add_child(model)
-	var body := MeshInstance3D.new()
-	var bm := CapsuleMesh.new()
-	bm.radius = 0.36
-	bm.height = 1.55
-	body.mesh = bm
-	body.position.y = 0.95
+	var vis := Node3D.new()
+	vis.set_script(preload("res://scripts/actor_model.gd"))
+	vis.position.y = 0.0
+	model.add_child(vis)
+	vis.build(Color.WHITE, 1.0)
+	actor = vis
 	body_mat = StandardMaterial3D.new()
 	body_mat.albedo_color = Color(0.18, 0.15, 0.13)
 	body_mat.roughness = 0.85
-	body.material_override = body_mat
-	model.add_child(body)
 
 	var eyes := MeshInstance3D.new()
 	var em := SphereMesh.new()
@@ -98,6 +97,7 @@ func _physics_process(delta: float) -> void:
 	to_p.y = 0
 	var dist := to_p.length()
 	var moving := false
+	_update_anim()
 	match state:
 		"idle":
 			if dist < SIGHT_RANGE:
@@ -172,6 +172,8 @@ func take_hit(dmg: float, from: Vector3) -> void:
 	else:
 		hp -= dmg
 	knockback = (global_position - from).normalized() * 2.5
+	var dealt: float = dmg * (core.damage_multiplier() if core != null else 1.0)
+	_spawn_damage(dealt, dmg >= 36.0)
 	if hp <= 0.0:
 		_die()
 	elif broke:
@@ -180,8 +182,33 @@ func take_hit(dmg: float, from: Vector3) -> void:
 
 var knockback := Vector3.ZERO
 
+func _update_anim() -> void:
+	if actor == null:
+		return
+	var speed := Vector2(velocity.x, velocity.z).length()
+	match state:
+		"chase":
+			actor.play("HumanArmature|Run" if speed > 1.5 else "HumanArmature|Walking", 0.2, 1.15)
+		"windup", "attack", "recover":
+			actor.play("HumanArmature|Run_swordAttack", 0.12, 1.0)
+		"stagger":
+			actor.play("HumanArmature|Roll", 0.08, 1.4)
+		"dead":
+			actor.play("HumanArmature|Death", 0.1, 1.0)
+		_:
+			actor.play("HumanArmature|Idle", 0.25, 1.0)
+
+func _spawn_damage(amount: float, heavy: bool) -> void:
+	var n := Label3D.new()
+	n.set_script(preload("res://scripts/damage_number.gd"))
+	get_parent().add_child(n)
+	n.global_position = global_position + Vector3(0, 1.9, 0) + Vector3(randf_range(-0.3, 0.3), 0, randf_range(-0.3, 0.3))
+	n.setup(amount, heavy)
+
 func _die() -> void:
 	state = "dead"
+	if actor != null:
+		actor.play("HumanArmature|Death", 0.1)
 	collision_layer = 0
 	remove_from_group("enemies")
 	defeated.emit()

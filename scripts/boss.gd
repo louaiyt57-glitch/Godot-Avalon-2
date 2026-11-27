@@ -15,6 +15,7 @@ var state_time := 0.0
 var player: Node3D = null
 var model: Node3D
 var body_mat: StandardMaterial3D
+var actor: Node3D = null
 var attack_pattern := 0
 
 func _ready() -> void:
@@ -32,18 +33,15 @@ func _ready() -> void:
 
 	model = Node3D.new()
 	add_child(model)
-	var body := MeshInstance3D.new()
-	var bm := CapsuleMesh.new()
-	bm.radius = 0.95
-	bm.height = 3.4
-	body.mesh = bm
-	body.position.y = 1.8
+	var vis := Node3D.new()
+	vis.set_script(preload("res://scripts/actor_model.gd"))
+	model.add_child(vis)
+	vis.build(Color(0.55, 0.22, 0.18), 2.1)
+	actor = vis
 	body_mat = StandardMaterial3D.new()
 	body_mat.albedo_color = Color(0.09, 0.07, 0.08)
 	body_mat.roughness = 0.6
 	body_mat.metallic = 0.2
-	body.material_override = body_mat
-	model.add_child(body)
 
 	var crown := MeshInstance3D.new()
 	var cm := BoxMesh.new()
@@ -79,6 +77,8 @@ func _physics_process(delta: float) -> void:
 	var to_p: Vector3 = player.global_position - global_position
 	to_p.y = 0
 	var dist := to_p.length()
+
+	_update_anim()
 
 	match state:
 		"dormant":
@@ -161,11 +161,30 @@ func _fire_wave() -> void:
 		if player.global_position.distance_to(global_position) < 9.0 and player.global_position.distance_to(global_position) > 1.5:
 			player.take_hit(18.0 + 6.0 * float(phase - 1), global_position)
 
+func _update_anim() -> void:
+	if actor == null:
+		return
+	var speed := Vector2(velocity.x, velocity.z).length()
+	match state:
+		"chase":
+			actor.play("HumanArmature|Run" if speed > 1.5 else "HumanArmature|Walking", 0.2, 0.9)
+		"windup", "attack", "recover":
+			actor.play("HumanArmature|Run_swordAttack", 0.12, 0.85)
+		"stagger":
+			actor.play("HumanArmature|Roll", 0.08, 1.0)
+		_:
+			actor.play("HumanArmature|Idle", 0.25, 0.85)
+
 func take_hit(dmg: float, from: Vector3) -> void:
 	if state == "dead":
 		return
 	hp -= dmg
 	poise -= dmg * 0.5
+	var n := Label3D.new()
+	n.set_script(preload("res://scripts/damage_number.gd"))
+	get_parent().add_child(n)
+	n.global_position = global_position + Vector3(0, 3.4, 0) + Vector3(randf_range(-0.4, 0.4), 0, randf_range(-0.4, 0.4))
+	n.setup(dmg, dmg >= 36.0)
 	var new_phase := 1
 	if hp < max_hp * 0.66: new_phase = 2
 	if hp < max_hp * 0.33: new_phase = 3
