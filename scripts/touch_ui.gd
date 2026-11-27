@@ -133,6 +133,8 @@ func _input(event: InputEvent) -> void:
 			joy_touch_index = -1
 			player.touch_move(Vector2.ZERO)
 			joy_knob.position = Vector2(44, 44)
+			joy_base.position = Vector2(40, -300)  # back home; otherwise the
+			# spawned base circle stays stuck where the finger last touched.
 	elif event is InputEventScreenDrag and event.index == joy_touch_index:
 		var v: Vector2 = (event.position - joy_center) / 70.0
 		player.touch_move(v.limit_length(1.0))

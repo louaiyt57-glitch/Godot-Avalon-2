@@ -176,12 +176,14 @@ func _setup_weapons() -> void:
 		"res://assets/weapons/Bow_Wooden.glb",
 		"res://assets/weapons/Book1_Open.glb",
 	]
-	# local grip transform per weapon: position, rotation (deg), uniform scale
+	# local grip transform per weapon: position, rotation (deg), uniform scale.
+	# Quaternius props are authored big; unscaled they pierce the camera and
+	# read as a pillar stuck to the screen.
 	var fits := [
-		[Vector3(0, 0.04, 0), Vector3(0, 0, 0), 1.0],
-		[Vector3(0, 0.04, 0), Vector3(90, 0, 0), 1.0],
-		[Vector3(0, 0.02, 0.05), Vector3(0, 0, 0), 1.0],
-		[Vector3(0, 0.03, 0.02), Vector3(-70, 0, 0), 1.0],
+		[Vector3(0, 0.04, 0), Vector3(0, 0, 0), 0.45],
+		[Vector3(0, 0.04, 0), Vector3(90, 0, 0), 0.35],
+		[Vector3(0, 0.02, 0.05), Vector3(0, 0, 0), 0.45],
+		[Vector3(0, 0.03, 0.02), Vector3(-70, 0, 0), 0.4],
 	]
 	var u1_root: Node3D = model.get_child(0)
 	var skel: Skeleton3D = u1_root.find_child("Skeleton3D", true, false)
