@@ -213,31 +213,44 @@ func touch_estus() -> void:
 		_drink()
 
 func touch_light() -> void:
-	if state == "move":
-		_start_attack(false)
-	else:
-		buffer_action = "light"
-		buffer_time = BUFFER_WINDOW
+	if state == "move" and _start_attack(false):
+		return
+	buffer_action = "light"
+	buffer_time = BUFFER_WINDOW
 
 func touch_heavy() -> void:
-	if state == "move":
-		_start_attack(true)
-	else:
-		buffer_action = "heavy"
-		buffer_time = BUFFER_WINDOW
+	if state == "move" and _start_attack(true):
+		return
+	buffer_action = "heavy"
+	buffer_time = BUFFER_WINDOW
 
 func touch_bow() -> void:
-	if state == "move":
-		_select_weapon(2)
-		_start_attack(false)
+	if state != "move":
+		buffer_action = "bow"
+		buffer_time = BUFFER_WINDOW
+		return
+	_select_weapon(2)
+	if not _start_attack(false):
+		buffer_action = "bow"
+		buffer_time = BUFFER_WINDOW
 
 func touch_cast() -> void:
-	if state == "move":
-		_select_weapon(3)
-		_start_attack(false)
+	if state != "move":
+		buffer_action = "cast"
+		buffer_time = BUFFER_WINDOW
+		return
+	_select_weapon(3)
+	if not _start_attack(false):
+		buffer_action = "cast"
+		buffer_time = BUFFER_WINDOW
 
 func touch_weapon(i: int) -> void:
 	_select_weapon(i)
+
+func touch_cycle_weapon() -> void:
+	if state != "move":
+		return
+	_select_weapon((weapon + 1) % WEAPON_NAMES.size())
 
 func touch_lock_on() -> void:
 	if state == "move":
@@ -318,6 +331,10 @@ func _flush_buffer() -> void:
 			_start_attack(false)
 		"heavy":
 			_start_attack(true)
+		"bow":
+			touch_bow()
+		"cast":
+			touch_cast()
 		"roll":
 			if stamina >= ROLL_COST:
 				_start_roll(touch_iv)
@@ -392,15 +409,15 @@ func _drink() -> void:
 	state_time = 0.6
 	hp = minf(max_hp, hp + 60.0)
 
-func _start_attack(heavy: bool) -> void:
+func _start_attack(heavy: bool) -> bool:
 	if weapon == 2:
 		if not combat.try_spend_focus(BOW_FOCUS, BOW_STAMINA):
-			return
+			return false
 	elif weapon == 3:
 		if not combat.try_spend_focus(CAST_FOCUS, CAST_STAMINA):
-			return
+			return false
 	elif not combat.try_spend_stamina(HEAVY_COST if heavy else LIGHT_COST):
-		return
+		return false
 	attack_heavy = heavy
 	attack_armed = true
 	if weapon == 2:
@@ -422,6 +439,7 @@ func _start_attack(heavy: bool) -> void:
 			_play("Sword_Regular_B", 0.05)
 		else:
 			_play("Sword_Attack", 0.05)
+	return true
 
 var attack_heavy := false
 var _armed_at := 0.0

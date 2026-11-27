@@ -14,10 +14,18 @@ var cam_last := Vector2.ZERO
 
 const BTN := 74
 
+const WEAPON_LABELS := ["SWORD", "SPEAR", "BOW", "MAG"]
+
+var wpn_btn: Button
+
 func _ready() -> void:
 	if OS.get_name() != "Android":
 		return
 	player = get_parent().get_node_or_null("Player")
+	# Mouse emulation only follows the FIRST finger: while the left thumb holds
+	# the joystick, no other button ever receives the emulated mouse events.
+	# Disable it and drive buttons from raw ScreenTouch events instead.
+	Input.emulate_mouse_from_touch = false
 	_build_ui()
 
 func _build_ui() -> void:
@@ -56,8 +64,12 @@ func _build_ui() -> void:
 	_button(Vector2(-110, -352), "LOCK", Color(0.7, 0.7, 0.8, 0.5), func() -> void: player.touch_lock_on(), 62)
 	# EST far top-left of the cluster: hard to fat-finger.
 	_button(Vector2(-352, -240), "EST", Color(0.9, 0.7, 0.2, 0.5), func() -> void: player.touch_estus(), 62)
+	# Weapon switch: cycles SWORD -> SPEAR -> BOW -> SORCERY.
+	wpn_btn = _button(Vector2(-352, -352), "SWORD", Color(0.65, 0.55, 0.8, 0.55), func() -> void:
+		player.touch_cycle_weapon()
+		wpn_btn.text = WEAPON_LABELS[player.weapon], 62)
 
-func _button(pos: Vector2, label: String, color: Color, action: Callable, size: int = BTN) -> void:
+func _button(pos: Vector2, label: String, color: Color, action: Callable, size: int = BTN) -> Button:
 	var b := Button.new()
 	b.text = label
 	b.flat = false
@@ -73,8 +85,18 @@ func _button(pos: Vector2, label: String, color: Color, action: Callable, size: 
 	sbp.bg_color = Color(color.r, color.g, color.b, 0.75)
 	b.add_theme_stylebox_override("pressed", sbp)
 	b.mouse_filter = Control.MOUSE_FILTER_STOP
+	# Fire on touch-down (not release) and from raw touch events so buttons
+	# keep working when another finger (joystick/camera) is already down.
+	b.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventScreenTouch and ev.pressed:
+			b.add_theme_stylebox_override("normal", b.get_theme_stylebox("pressed"))
+			action.call()
+			get_tree().create_timer(0.12).timeout.connect(func() -> void:
+				if is_instance_valid(b):
+					b.remove_theme_stylebox_override("normal")))
 	b.pressed.connect(action)
 	add_child(b)
+	return b
 
 func _draw_circle(c: Control, d: int, col: Color) -> void:
 	c.draw.connect(func() -> void:
