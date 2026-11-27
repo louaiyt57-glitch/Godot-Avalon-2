@@ -17,6 +17,21 @@ const BTN := 74
 const WEAPON_LABELS := ["SWORD", "SPEAR", "BOW", "MAG"]
 
 var wpn_btn: Button
+var tp_btn: Button
+
+func _process(_delta: float) -> void:
+	if tp_btn == null or player == null:
+		return
+	var n: int = player.tp_charges()
+	if n > 0:
+		tp_btn.text = "TP %d" % n
+		tp_btn.modulate = Color.WHITE
+	else:
+		var left := 0.0
+		if player.teleport != null:
+			left = player.teleport.get_cooldown_left()
+		tp_btn.text = "%ds" % ceili(left)
+		tp_btn.modulate = Color(1, 1, 1, 0.45)
 
 func _ready() -> void:
 	if OS.get_name() != "Android":
@@ -56,6 +71,8 @@ func _build_ui() -> void:
 	# --- action buttons ---
 	# Left thumb: ROLL sits beside the joystick zone (move + dodge together).
 	_button(Vector2(230, -130), "ROLL", Color(0.5, 0.5, 0.6, 0.55), func() -> void: player.touch_roll())
+	# Teleport dodge: 3 charges, then a 7 s cooldown; label shows what's left.
+	tp_btn = _button(Vector2(230, -250), "TP 3", Color(0.35, 0.75, 0.95, 0.6), func() -> void: player.touch_dash(), 72)
 	# Right thumb: ATK attacks with the equipped weapon (melee, arrow or spell).
 	_button(Vector2(-110, -110), "ATK", Color(0.9, 0.3, 0.2, 0.62), func() -> void: player.touch_light(), 96)
 	_button(Vector2(-220, -190), "HVY", Color(0.85, 0.5, 0.15, 0.55), func() -> void: player.touch_heavy(), 76)

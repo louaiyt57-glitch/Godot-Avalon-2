@@ -109,6 +109,7 @@ func _ready() -> void:
 	add_child(blob)
 
 	_setup_weapons()
+	_setup_teleport()
 	weapon_tip = Marker3D.new()
 	weapon_tip.position = Vector3(0.3, 1.3, 0.6)
 	model.add_child(weapon_tip)
@@ -360,6 +361,9 @@ func _physics_process(delta: float) -> void:
 		"roll":
 			_roll_state(delta)
 			move_and_slide()
+		"tp":
+			_tp_state(delta)
+			move_and_slide()
 		"attack", "bow", "cast":
 			state_time -= delta
 			if attack_armed and state_time < _armed_at:
@@ -453,6 +457,79 @@ func _start_roll(iv: Vector2) -> void:
 
 var roll_dir := Vector3.FORWARD
 var dead_immune := false
+
+# --- teleport dodge: 3 charges, then a 7 s cooldown (logic in C++) ---
+const TP_DISTANCE := 4.6
+const TP_TIME := 0.22
+const TP_COST := 10.0
+var teleport: Node = null
+var tp_dir := Vector3.FORWARD
+var tp_fx_timer := 0.0
+const TP_SHADER := preload("res://assets/shaders/teleport_scan.gdshader")
+const TP_FX := preload("res://scripts/tp_fx.gd")
+
+func _setup_teleport() -> void:
+	if ClassDB.class_exists("TeleportDodge"):
+		teleport = ClassDB.instantiate("TeleportDodge")
+		add_child(teleport)
+
+func tp_charges() -> int:
+	return int(teleport.get_charges()) if teleport != null else 0
+
+func touch_dash() -> void:
+	if state != "move" or teleport == null:
+		return
+	if stamina < TP_COST:
+		return
+	if not teleport.try_use():
+		return
+	combat.try_spend_stamina(TP_COST)
+	combat.start_roll()  # i-frames for the whole blink
+	var d := Vector3(touch_iv.x, 0, touch_iv.y)
+	if d.length() < 0.1:
+		d = Vector3(-model.global_basis.z.x, 0, -model.global_basis.z.z)
+	tp_dir = d.normalized()
+	model.rotation.y = atan2(tp_dir.x, tp_dir.z)
+	state = "tp"
+	state_time = TP_TIME
+	tp_fx_timer = 0.0
+	_play("Roll_RM", 0.02, 1.8)
+	_spawn_tp_fx()
+
+func _tp_state(delta: float) -> void:
+	state_time -= delta
+	var speed := TP_DISTANCE / TP_TIME
+	velocity.x = tp_dir.x * speed
+	velocity.z = tp_dir.z * speed
+	if not is_on_floor():
+		velocity.y -= GRAVITY * delta
+	tp_fx_timer -= delta
+	if tp_fx_timer <= 0.0:
+		tp_fx_timer = 0.07
+		_spawn_tp_fx()
+	if state_time <= 0.0:
+		combat.end_roll()
+		state = "move"
+		_spawn_tp_fx()
+
+func _spawn_tp_fx() -> void:
+	var vei1 := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.55
+	cyl.bottom_radius = 0.55
+	cyl.height = 1.9
+	cyl.radial_segments = 24
+	vei1.mesh = cyl
+	var mat := ShaderMaterial.new()
+	mat.shader = TP_SHADER
+	mat.set_shader_parameter("line_width", 0.55)
+	mat.set_shader_parameter("row_count", 90.0)
+	mat.set_shader_parameter("density", 0.95)
+	mat.set_shader_parameter("alpha_gain", 0.9)
+	vei1.material_override = mat
+	vei1.set_script(TP_FX)
+	get_parent().add_child(vei1)
+	vei1.global_position = global_position + Vector3(0, 0.95, 0)
 
 func _roll_state(delta: float) -> void:
 	state_time -= delta

@@ -3,6 +3,7 @@
 #include "hit_stop.h"
 #include "player_combat.h"
 #include "player_motor.h"
+#include "teleport_dodge.h"
 
 using namespace godot;
 
@@ -12,6 +13,7 @@ static void avalon_init_level(ModuleInitializationLevel p_level) {
 		ClassDB::register_class<avalon::PlayerMotor>();
 		ClassDB::register_class<avalon::PlayerCombat>();
 		ClassDB::register_class<avalon::HitStop>();
+		ClassDB::register_class<avalon::TeleportDodge>();
 	}
 }
 
