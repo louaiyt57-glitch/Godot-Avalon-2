@@ -6,8 +6,12 @@ const EnemyScript := preload("res://scripts/enemy.gd")
 const BossScript := preload("res://scripts/boss.gd")
 const BonfireScript := preload("res://scripts/bonfire.gd")
 const PlayerScript := preload("res://scripts/player.gd")
+const WorldMapScript := preload("res://scripts/world_map.gd")
+const QuestScript := preload("res://scripts/quests.gd")
 
 var souls: int = 0
+var world_info: Dictionary = {}
+var quests: Node
 var player: CharacterBody3D
 var boss: CharacterBody3D
 var game_over := false
@@ -28,6 +32,9 @@ var estus_label: Label
 var pause_panel: Control
 var ui_font: FontFile
 var boss_defeated := false
+func enemy_spots() -> Array:
+	return world_info.get("enemy_spots", [])
+
 const ENEMY_SPOTS := [
 	Vector3(-10, 1, -6), Vector3(10, 1, -6), Vector3(-16, 1, 6),
 	Vector3(16, 1, 6), Vector3(0, 1, 2), Vector3(-22, 1, -18),
@@ -41,6 +48,7 @@ func _ready() -> void:
 	_spawn_player()
 	_spawn_enemies()
 	_spawn_boss()
+	_spawn_treasure()
 	_build_ui()
 
 func add_souls(amount: int) -> void:
@@ -108,14 +116,14 @@ func _respawn() -> void:
 			c.visible = false
 		elif c.has_meta("title"):
 			c.text = "إيقاف مؤقت"
-	player.revive(Vector3(0, 0.5, -20))
+	player.revive(world_info.get("bonfire", Vector3(0, 1, -18)) + Vector3(0, 1.0, 2.0))
 	_respawn_enemies()
 	if boss_defeated:
 		return
 	if boss == null or not is_instance_valid(boss) or boss.state == "dead":
 		boss = CharacterBody3D.new()
 		boss.set_script(BossScript)
-		boss.position = Vector3(0, 1, 34)
+		boss.position = world_info.get("boss", Vector3(0, 1, 34)) + Vector3(0, 1.0, 0)
 		add_child(boss)
 		boss.engaged.connect(_on_boss_engaged)
 		boss.defeated.connect(report_victory)
@@ -125,6 +133,8 @@ func report_victory() -> void:
 		return
 	game_over = true
 	boss_defeated = true
+	if quests != null:
+		quests.on_boss()
 	show_overlay("GREAT ENEMY FELLED", Color(0.75, 0.6, 0.2))
 	_show_restart()
 
@@ -188,63 +198,23 @@ func _box(pos: Vector3, size: Vector3, mat: Material, parent: Node3D) -> MeshIns
 	return mi
 
 func _build_arena() -> void:
-	var root := Node3D.new()
-	root.name = "World"
-	add_child(root)
-
-	var ground := MeshInstance3D.new()
-	var gm := PlaneMesh.new()
-	gm.size = Vector2(120, 120)
-	ground.mesh = gm
-	ground.material_override = _ground_material(Color(0.16, 0.15, 0.14))
-	root.add_child(ground)
-
-	var floor_body := StaticBody3D.new()
-	floor_body.name = "Floor"
-	var floor_shape := CollisionShape3D.new()
-	var floor_box := BoxShape3D.new()
-	floor_box.size = Vector3(120, 1.0, 120)
-	floor_shape.shape = floor_box
-	floor_shape.position.y = -0.5
-	floor_body.add_child(floor_shape)
-	root.add_child(floor_body)
-
-	var stone := _ground_material(Color(0.30, 0.29, 0.28), 0.8)
-	var ruin := _ground_material(Color(0.22, 0.20, 0.19), 0.9)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
-	for i in 40:
-		var a := TAU * float(i) / 40.0 + rng.randf_range(-0.2, 0.2)
-		var r := rng.randf_range(14.0, 48.0)
-		var h := rng.randf_range(2.5, 9.0)
-		var sz := Vector3(rng.randf_range(1.2, 2.4), h, rng.randf_range(1.2, 2.4))
-		var p := Vector3(cos(a) * r, h * 0.5, sin(a) * r)
-		_box(p, sz, ruin if rng.randf() < 0.5 else stone, root)
-		# static collision so the player is blocked and the C++ camera
-		# occlusion raycast can pull the camera in front of the pillar
-		var pb := StaticBody3D.new()
-		pb.position = p
-		var pshape := CollisionShape3D.new()
-		var pbox := BoxShape3D.new()
-		pbox.size = sz
-		pshape.shape = pbox
-		pb.add_child(pshape)
-		root.add_child(pb)
-	for i in 12:
-		var a2 := TAU * float(i) / 12.0
-		_box(Vector3(cos(a2) * 55.0, 3.0, sin(a2) * 55.0), Vector3(2.5, 6.0, 2.5), stone, root)
+	var world := Node3D.new()
+	world.name = "World"
+	world.set_script(WorldMapScript)
+	add_child(world)
+	world_info = world.build()
 
 func _spawn_bonfire() -> void:
 	var bonfire := Node3D.new()
 	bonfire.set_script(BonfireScript)
-	bonfire.position = Vector3(0, 0, -18)
+	bonfire.position = world_info.get("bonfire", Vector3(0, 0, -18)) + Vector3(0, 0.2, 0)
 	add_child(bonfire)
 
 func _spawn_player() -> void:
 	player = CharacterBody3D.new()
 	player.name = "Player"
 	player.set_script(PlayerScript)
-	player.position = Vector3(0, 1.0, -24)
+	player.position = world_info.get("spawn", Vector3(0, 1, -24)) + Vector3(0, 1.0, 0)
 	add_child(player)
 	player.died.connect(report_player_death)
 	var TouchUi := preload("res://scripts/touch_ui.gd")
@@ -253,33 +223,59 @@ func _spawn_player() -> void:
 	add_child(touch_layer)
 
 func _spawn_enemies() -> void:
-	for pos in ENEMY_SPOTS:
-		_spawn_knight(pos)
+	for pos in enemy_spots():
+		_spawn_knight(pos + Vector3(0, 0.5, 0))
 
 func _spawn_knight(pos: Vector3) -> void:
 	var e := CharacterBody3D.new()
 	e.set_script(EnemyScript)
 	e.position = pos
 	e.set_meta("home", pos)
+	e.defeated.connect(_on_enemy_defeated)
 	add_child(e)
+
+func _on_enemy_defeated() -> void:
+	if quests != null:
+		quests.on_enemy_killed()
+
+## The treasure chest from the map stands here; walking into it opens it once
+## and pays souls (quest step 3 of the opening chain).
+func _spawn_treasure() -> void:
+	var area := Area3D.new()
+	area.name = "Treasure"
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(1.8, 1.6, 1.8)
+	shape.shape = box
+	area.add_child(shape)
+	area.position = world_info.get("treasure", Vector3.ZERO) + Vector3(0, 0.8, 0)
+	area.set_meta("opened", false)
+	area.body_entered.connect(func(body: Node3D) -> void:
+		if area.get_meta("opened") or not body.is_in_group("player"):
+			return
+		area.set_meta("opened", true)
+		add_souls(150)
+		if quests != null:
+			quests.on_treasure())
+	add_child(area)
 
 ## Re-fills every spot whose knight is gone (dead knights leave the
 ## "enemies" group, so their spot frees up for the bonfire or a death
 ## respawn to call this).
 func _respawn_enemies() -> void:
-	for pos in ENEMY_SPOTS:
+	for pos in enemy_spots():
 		var occupied := false
 		for e in get_tree().get_nodes_in_group("enemies"):
 			if is_instance_valid(e) and e.has_meta("home") and e.get_meta("home").distance_to(pos) < 0.5:
 				occupied = true
 				break
 		if not occupied:
-			_spawn_knight(pos)
+			_spawn_knight(pos + Vector3(0, 0.5, 0))
 
 func _spawn_boss() -> void:
 	boss = CharacterBody3D.new()
 	boss.set_script(BossScript)
-	boss.position = Vector3(0, 1, 34)
+	boss.position = world_info.get("boss", Vector3(0, 1, 34)) + Vector3(0, 1.0, 0)
 	add_child(boss)
 	boss.engaged.connect(_on_boss_engaged)
 	boss.defeated.connect(report_victory)
@@ -368,6 +364,13 @@ func _build_ui() -> void:
 	overlay.add_child(overlay_label)
 
 	_build_pause_menu()
+
+	# opening quest chain, drawn on the HUD under the stats
+	quests = Node.new()
+	quests.name = "Quests"
+	quests.set_script(QuestScript)
+	add_child(quests)
+	quests.setup(ui, ui_font)
 
 ## In-game menu: a small button that pauses and offers resume / restart, so a
 ## phone player is never stuck with no way out of a fight or a death.

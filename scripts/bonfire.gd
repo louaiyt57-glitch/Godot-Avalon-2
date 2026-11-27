@@ -57,5 +57,7 @@ func _process(_delta: float) -> void:
 		var game := get_parent()
 		if game != null and game.has_method("_respawn_enemies"):
 			game._respawn_enemies()
+		if game != null and game.quests != null:
+			game.quests.on_bonfire()
 	elif global_position.distance_to(p.global_position) > 8.0:
 		restocked = false
