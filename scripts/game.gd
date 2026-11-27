@@ -25,6 +25,8 @@ var boss_bar_title: Label
 var overlay: ColorRect
 var overlay_label: Label
 var estus_label: Label
+var pause_panel: Control
+var ui_font: FontFile
 
 func _ready() -> void:
 	_build_environment()
@@ -44,12 +46,33 @@ func report_player_death() -> void:
 		return
 	game_over = true
 	show_overlay("YOU DIED", Color(0.55, 0.08, 0.08))
+	# let the death animation finish before freezing the world behind the menu
+	await get_tree().create_timer(1.5).timeout
+	_show_restart()
+
+## A dead player is lying on the floor with nothing to press: offer the way
+## back instead of leaving them there.
+func _show_restart() -> void:
+	if pause_panel == null:
+		call_deferred("_show_restart")
+		return
+	pause_panel.visible = true
+	get_tree().paused = true
+	var box: VBoxContainer = pause_panel.get_child(0)
+	for c in box.get_children():
+		if c.has_meta("resume"):
+			c.visible = false
+		elif c.has_meta("title"):
+			c.text = "لقد متّ"
+		elif c.has_meta("restart"):
+			return
 
 func report_victory() -> void:
 	if game_over:
 		return
 	game_over = true
 	show_overlay("GREAT ENEMY FELLED", Color(0.75, 0.6, 0.2))
+	_show_restart()
 
 func show_overlay(text: String, tint: Color) -> void:
 	overlay.color = Color(tint.r, tint.g, tint.b, 0.55)
@@ -277,6 +300,102 @@ func _build_ui() -> void:
 	overlay_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	overlay_label.add_theme_font_size_override("font_size", 64)
 	overlay.add_child(overlay_label)
+
+	_build_pause_menu()
+
+## In-game menu: a small button that pauses and offers resume / restart, so a
+## phone player is never stuck with no way out of a fight or a death.
+func _build_pause_menu() -> void:
+	ui_font = load("res://assets/fonts/NotoSansArabic.ttf")
+	var layer := CanvasLayer.new()
+	layer.layer = 20
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(layer)
+
+	var open := _menu_button("II", Color(0.25, 0.25, 0.3, 0.75), func() -> void: _set_paused(true))
+	open.anchor_left = 1.0
+	open.anchor_right = 1.0
+	open.anchor_top = 0.0
+	open.anchor_bottom = 0.0
+	open.offset_left = -84
+	open.offset_top = 18
+	open.offset_right = -18
+	open.offset_bottom = 84
+	layer.add_child(open)
+
+	var dim := ColorRect.new()
+	dim.color = Color(0.02, 0.02, 0.04, 0.82)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.visible = false
+	layer.add_child(dim)
+	pause_panel = dim
+
+	var box := VBoxContainer.new()
+	box.set_anchors_preset(Control.PRESET_CENTER)
+	box.anchor_left = 0.5
+	box.anchor_right = 0.5
+	box.anchor_top = 0.5
+	box.anchor_bottom = 0.5
+	box.offset_left = -220
+	box.offset_right = 220
+	box.offset_top = -180
+	box.offset_bottom = 180
+	box.add_theme_constant_override("separation", 18)
+	dim.add_child(box)
+
+	var title := Label.new()
+	title.text = "إيقاف مؤقت"
+	title.set_meta("title", true)
+	title.add_theme_font_override("font", ui_font)
+	title.add_theme_font_size_override("font_size", 34)
+	title.add_theme_color_override("font_color", Color(0.95, 0.88, 0.7))
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(title)
+
+	var hint := Label.new()
+	hint.text = "العصا: حركة · سحب الشاشة: كاميرا · ATK: هجوم بالسلاح\nHVY: ضربة ثقيلة · ROLL: تدحرج · LOCK: تثبيت · EST: علاج"
+	hint.add_theme_font_override("font", ui_font)
+	hint.add_theme_font_size_override("font_size", 16)
+	hint.add_theme_color_override("font_color", Color(0.8, 0.8, 0.85))
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(hint)
+
+	var resume := _menu_button("استئناف", Color(0.28, 0.42, 0.3, 0.9), func() -> void: _set_paused(false))
+	resume.set_meta("resume", true)
+	box.add_child(resume)
+
+	var restart := _menu_button("إعادة اللعب", Color(0.5, 0.22, 0.18, 0.9), func() -> void:
+		get_tree().paused = false
+		get_tree().reload_current_scene())
+	restart.set_meta("restart", true)
+	box.add_child(restart)
+
+func _menu_button(text: String, color: Color, action: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.add_theme_font_override("font", ui_font)
+	b.add_theme_font_size_override("font_size", 26)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = color
+	sb.set_corner_radius_all(14)
+	sb.set_content_margin_all(14)
+	b.add_theme_stylebox_override("normal", sb)
+	b.add_theme_stylebox_override("hover", sb)
+	b.add_theme_stylebox_override("pressed", sb)
+	# phone taps: raw touch events never reach Button.pressed while mouse
+	# emulation is off, so fire from gui_input as well.
+	b.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventScreenTouch and ev.pressed:
+			action.call())
+	b.pressed.connect(func() -> void:
+		if OS.get_name() != "Android":
+			action.call())
+	return b
+
+func _set_paused(on: bool) -> void:
+	get_tree().paused = on
+	pause_panel.visible = on
 
 func _bar(ui: CanvasLayer, pos: Vector2, sz: Vector2, fill_color: Color) -> ColorRect:
 	var bg := ColorRect.new()

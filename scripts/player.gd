@@ -177,11 +177,14 @@ func _setup_weapons() -> void:
 	]
 	# local grip transform per weapon: position, rotation (deg), scale.
 	# Bow lives in the LEFT hand (drawn with the right); the rest in the right.
+	# The source meshes are authored ~5.7 m tall, so the scales are tiny on
+	# purpose: they bring a sword to ~1.1 m, a spear to ~2.0 m and a bow to
+	# ~1.1 m, i.e. believable next to a 1.8 m character.
 	var fits := [
-		[Vector3(0, 0.04, 0), Vector3(0, 0, 0), 0.42],
-		[Vector3(0, 0.04, 0), Vector3(90, 0, 0), 0.5],
-		[Vector3(0, 0.03, 0.04), Vector3(0, 90, 0), 0.5],
-		[Vector3(0, 0.03, 0.02), Vector3(-70, 0, 0), 0.35],
+		[Vector3(0, 0.14, 0), Vector3(25, 0, 0), 0.20],
+		[Vector3(0, 0.42, 0), Vector3(0, 0, 0), 0.235],
+		[Vector3(0, 0.02, 0.04), Vector3(0, 90, 8), 0.20],
+		[Vector3(0.08, 0.06, -0.10), Vector3(-70, 0, 0), 0.32],
 	]
 	var hand_bone := "J_Bip_R_Hand"
 	var left_hand_bone := "J_Bip_L_Hand"
@@ -628,14 +631,16 @@ func _shoot(kind: String, dmg: float, speed: float, color: Color) -> void:
 	var proj := Area3D.new()
 	proj.set_script(preload("res://scripts/projectile.gd"))
 	proj.setup(dmg, speed, color, "enemies", kind)
-	get_parent().add_child(proj)
 	var tip := weapon_tip.global_position
 	tip.y = 1.3
-	proj.global_position = tip
 	var target_dir := -model.global_transform.basis.z
-	if locked_target != null:
+	if locked_target != null and is_instance_valid(locked_target):
 		target_dir = (locked_target.global_position + Vector3.UP - tip).normalized()
 	proj.dir = target_dir.normalized()
+	proj.shooter = self
+	get_parent().add_child(proj)
+	# start clear of the shooter's own capsule, otherwise the shot hits it at once
+	proj.global_position = tip + proj.dir * 0.9
 
 # ---------------------------------------------------------------- lock-on & damage
 

@@ -193,25 +193,23 @@ func _bake(sap: AnimationPlayer, sskel: Skeleton3D, src_anim: Animation, aname: 
 
 func _fill_frame(sskel: Skeleton3D, out: Animation, rot_tracks: Dictionary,
 		pos_track: int, hips_t: int, time: float) -> void:
-	var cached := {}
+	# A pose is the bone's REST orientation times a rotation applied in its
+	# parent's frame. Copying the source's absolute orientation wrecks the
+	# target rig (limbs stretch and twist), so only the deltas are mapped and
+	# they are re-applied on top of each target bone's own rest pose.
 	for t in src_of.size():
 		var s: int = src_of[t]
-		var p: int = parent_idx[t]
-		var parent_g: Transform3D = cached[p] if p >= 0 else Transform3D.IDENTITY
 		if s < 0:
-			cached[t] = parent_g * rest_local[t]
 			continue
-		var src_g: Transform3D = sskel.get_bone_global_pose(s)
-		var d: Basis = (src_g.basis * sskel.get_bone_global_rest(s).basis.inverse()).orthonormalized()
-		var want_basis: Basis = (corr * d * corr.inverse()).orthonormalized()
-		var want_origin: Vector3
-		if t == hips_t:
-			want_origin = rest_global[t].origin + corr * (src_g.origin - src_hips_rest.origin) * hip_scale
-		else:
-			want_origin = parent_g.origin + parent_g.basis * rest_local[t].origin
-		var g := Transform3D(want_basis, want_origin)
-		cached[t] = g
-		var pose: Transform3D = (parent_g * rest_local[t]).affine_inverse() * g
-		out.track_insert_key(rot_tracks[t], time, pose.basis.get_rotation_quaternion())
+		var src_pose: Transform3D = sskel.get_bone_pose(s)
+		var src_rest: Transform3D = sskel.get_bone_rest(s)
+		var tgt_rest: Transform3D = rest_local[t]
+		# What the clip does to the bone, measured in the bone's own axes...
+		var delta_local: Basis = (src_rest.basis.inverse() * src_pose.basis).orthonormalized()
+		# ...replayed on the target bone, on top of its own rest orientation.
+		var pose_basis: Basis = (tgt_rest.basis * delta_local).orthonormalized()
+		out.track_insert_key(rot_tracks[t], time, pose_basis.get_rotation_quaternion())
 		if t == hips_t and pos_track >= 0:
-			out.track_insert_key(pos_track, time, pose.origin)
+			var src_g: Transform3D = sskel.get_bone_global_pose(s)
+			var offset: Vector3 = corr * (src_g.origin - src_hips_rest.origin) * hip_scale
+			out.track_insert_key(pos_track, time, tgt_rest.origin + offset)

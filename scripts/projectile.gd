@@ -7,6 +7,8 @@ var dmg := 30.0
 var target_group := "enemies"
 var kind := "arrow"
 var life := 3.0
+## The body that fired it: ignored so the shot cannot die on its shooter.
+var shooter: Node3D = null
 
 func setup(d: float, s: float, color: Color, group: String, k: String) -> void:
 	dmg = d
@@ -44,13 +46,12 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 
 func _on_body(body: Node3D) -> void:
-	if body.has_method("take_hit") and (body.is_in_group(target_group) or body.is_in_group("player") == false):
-		if body.is_in_group("enemies") and target_group == "enemies":
-			body.take_hit(dmg, global_position - dir)
-		elif body.is_in_group("player"):
-			body.take_hit(dmg, global_position - dir)
-	_impact()
-	queue_free()
+	if body == shooter:
+		return
+	if body.is_in_group(target_group):
+		body.take_hit(dmg, global_position - dir)
+		_impact()
+		queue_free()
 
 func _impact() -> void:
 	var sparks := CPUParticles3D.new()

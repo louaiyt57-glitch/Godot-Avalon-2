@@ -8,6 +8,7 @@ var joy_base: Control
 var joy_knob: Control
 var joy_touch_index := -1
 var joy_center := Vector2.ZERO
+var joy_grab := Vector2.ZERO
 
 var cam_touch_index := -1
 var cam_last := Vector2.ZERO
@@ -34,7 +35,7 @@ func _process(_delta: float) -> void:
 		tp_btn.modulate = Color(1, 1, 1, 0.45)
 
 func _ready() -> void:
-	if OS.get_name() != "Android":
+	if OS.get_name() != "Android" and not OS.has_environment("AVALON_TOUCH_UI"):
 		return
 	player = get_parent().get_node_or_null("Player")
 	# Mouse emulation only follows the FIRST finger: while the left thumb holds
@@ -48,9 +49,8 @@ func _build_ui() -> void:
 
 	# --- virtual joystick (left bottom) ---
 	joy_base = Control.new()
-	joy_base.position = Vector2(40, 0)
 	joy_base.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	joy_base.position = Vector2(40, -300)
+	joy_base.position = Vector2(24, -184)
 	joy_base.custom_minimum_size = Vector2(160, 160)
 	add_child(joy_base)
 	_draw_circle(joy_base, 160, Color(1, 1, 1, 0.10))
@@ -70,9 +70,9 @@ func _build_ui() -> void:
 
 	# --- action buttons ---
 	# Left thumb: ROLL sits beside the joystick zone (move + dodge together).
-	_button(Vector2(230, -130), "ROLL", Color(0.5, 0.5, 0.6, 0.55), func() -> void: player.touch_roll())
+	_button(Vector2(300, -104), "ROLL", Color(0.5, 0.5, 0.6, 0.55), func() -> void: player.touch_roll(), 84, Vector2(0, 1))
 	# Teleport dodge: 3 charges, then a 7 s cooldown; label shows what's left.
-	tp_btn = _button(Vector2(230, -250), "TP 3", Color(0.35, 0.75, 0.95, 0.6), func() -> void: player.touch_dash(), 72)
+	tp_btn = _button(Vector2(300, -216), "TP 3", Color(0.35, 0.75, 0.95, 0.6), func() -> void: player.touch_dash(), 72, Vector2(0, 1))
 	# Right thumb: ATK attacks with the equipped weapon (melee, arrow or spell).
 	_button(Vector2(-110, -110), "ATK", Color(0.9, 0.3, 0.2, 0.62), func() -> void: player.touch_light(), 96)
 	_button(Vector2(-220, -190), "HVY", Color(0.85, 0.5, 0.15, 0.55), func() -> void: player.touch_heavy(), 76)
@@ -84,16 +84,16 @@ func _build_ui() -> void:
 		player.touch_cycle_weapon()
 		wpn_btn.text = WEAPON_LABELS[player.weapon], 62)
 
-func _button(pos: Vector2, label: String, color: Color, action: Callable, size: int = BTN) -> Button:
+func _button(pos: Vector2, label: String, color: Color, action: Callable, size: int = BTN, anchor: Vector2 = Vector2(1, 1)) -> Button:
 	var b := Button.new()
 	b.text = label
 	b.flat = false
 	# absolute placement: anchor presets + manual position re-fired on every
 	# viewport resize, which made buttons jump, vanish or double-fire
-	b.anchor_left = 1.0
-	b.anchor_right = 1.0
-	b.anchor_top = 1.0
-	b.anchor_bottom = 1.0
+	b.anchor_left = anchor.x
+	b.anchor_right = anchor.x
+	b.anchor_top = anchor.y
+	b.anchor_bottom = anchor.y
 	b.offset_left = pos.x - size / 2.0
 	b.offset_top = pos.y - size / 2.0
 	b.offset_right = pos.x + size / 2.0
@@ -126,8 +126,13 @@ func _draw_circle(c: Control, d: int, col: Color) -> void:
 func _on_cam_input(event: InputEvent) -> void:
 	if player == null:
 		return
+	# The joystick thumb must never drag the camera, otherwise turning and
+	# moving fight each other and the character moves in the wrong direction.
+	var vp: Vector2 = get_viewport().get_visible_rect().size
+	var in_joy_zone := func(p: Vector2) -> bool:
+		return p.x < vp.x * 0.4 and p.y > vp.y * 0.5
 	if event is InputEventScreenTouch:
-		if event.pressed and cam_touch_index == -1:
+		if event.pressed and cam_touch_index == -1 and not in_joy_zone.call(event.position):
 			cam_touch_index = event.index
 			cam_last = event.position
 		elif not event.pressed and event.index == cam_touch_index:
@@ -148,16 +153,17 @@ func _input(event: InputEvent) -> void:
 		var in_joy_zone: bool = event.position.x < vp.x * 0.4 and event.position.y > vp.y * 0.5
 		if event.pressed and in_joy_zone and joy_touch_index == -1:
 			joy_touch_index = event.index
-			joy_center = event.position
-			joy_base.position = event.position - Vector2(80, 80)
+			# The base stays where it is drawn: only the knob follows, so no
+			# stray circle ever appears under the finger.
+			joy_center = joy_base.global_position + Vector2(80, 80)
+			joy_grab = event.position - joy_center
 		elif not event.pressed and event.index == joy_touch_index:
 			joy_touch_index = -1
 			player.touch_move(Vector2.ZERO)
+			player.touch_sprint = false
 			joy_knob.position = Vector2(44, 44)
-			joy_base.position = Vector2(40, -300)  # back home; otherwise the
-			# spawned base circle stays stuck where the finger last touched.
 	elif event is InputEventScreenDrag and event.index == joy_touch_index:
-		var v: Vector2 = (event.position - joy_center) / 70.0
+		var v: Vector2 = (event.position - joy_grab - joy_center) / 70.0
 		player.touch_move(v.limit_length(1.0))
 		player.touch_sprint = v.length() > 0.92
 		joy_knob.position = Vector2(44, 44) + v.limit_length(1.0) * 40.0
