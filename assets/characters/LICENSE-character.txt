@@ -1,0 +1,5 @@
+Character: "Sendagaya Shino" — VRoid Studio sample model (pixiv).
+Source: github.com/madjin/vrm-samples (vroid/beta/Sendagaya_Shino.vrm, renamed to .glb).
+License: VRoid Studio sample-model terms — free to use and modify, including in
+published works; the model itself must not be resold as a standalone asset.
+Animations baked onto this skeleton are derived from Quaternius UAL (CC0).

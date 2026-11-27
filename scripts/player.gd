@@ -140,6 +140,21 @@ func _ready() -> void:
 		add_child(hitstop)
 
 func _setup_mannequin() -> void:
+	# Anime character (VRoid sample model) driven by animations retargeted
+	# from the Quaternius UAL rig by tools/bake_anime_anims.gd.
+	var aps: PackedScene = load("res://assets/characters/player_anime.glb")
+	var baked = load("res://assets/animations/anime_anims.tres")
+	if aps != null and baked != null:
+		var body: Node3D = aps.instantiate()
+		body.rotation.y = PI  # VRM rig faces -Z; the motor turns +Z forward
+		model.add_child(body)
+		anim = AnimationPlayer.new()
+		anim.name = "AnimeAnims"
+		body.add_child(anim)
+		anim.root_node = anim.get_path_to(body)
+		anim.add_animation_library("", baked)
+		anim.play("Idle")
+		return
 	var u1_scene: PackedScene = load("res://assets/animations/ual1.glb")
 	if u1_scene == null:
 		return
@@ -185,17 +200,17 @@ func _setup_weapons() -> void:
 		[Vector3(0, 0.02, 0.05), Vector3(0, 0, 0), 0.45],
 		[Vector3(0, 0.03, 0.02), Vector3(-70, 0, 0), 0.4],
 	]
+	var hand_bone := "J_Bip_R_Hand"
 	var u1_root: Node3D = model.get_child(0)
 	var skel: Skeleton3D = u1_root.find_child("Skeleton3D", true, false)
 	var parent: Node3D = u1_root
 	if skel != null:
-		for bi in skel.get_bone_count():
-			if skel.get_bone_name(bi) == "DEF-hand.R":
-				hand_slot = BoneAttachment3D.new()
-				hand_slot.bone_name = "DEF-hand.R"
-				skel.add_child(hand_slot)
-				parent = hand_slot
-				break
+		if skel.find_bone(hand_bone) < 0:
+			hand_bone = "DEF-hand.R"  # fallback mannequin rig
+		hand_slot = BoneAttachment3D.new()
+		hand_slot.bone_name = hand_bone
+		skel.add_child(hand_slot)
+		parent = hand_slot
 	for i in paths.size():
 		var ps: PackedScene = load(paths[i])
 		var node: Node3D = ps.instantiate() if ps != null else null
@@ -479,7 +494,11 @@ func _start_attack(heavy: bool) -> bool:
 			_play("Sword_Attack_RM", 0.05)
 		else:
 			combo_step = (combo_step + 1) % 3
-			_play(["Sword_Regular_A", "Sword_Regular_B", "Sword_Regular_C"][combo_step], 0.05, 1.3)
+			var combo := ["Sword_Attack", "Sword_Attack_RM", "Sword_Attack"]
+			var want: String = combo[combo_step]
+			if anim != null and anim.has_animation("Sword_Regular_B") and combo_step == 1:
+				want = "Sword_Regular_B"
+			_play(want, 0.05, 1.3)
 	return true
 
 var attack_heavy := false
