@@ -1,11 +1,17 @@
 extends Node3D
-## KayKit Dungeon Remastered (CC0) map: rooms laid on a 4 m grid, walls
-## generated from the floor set, props and collision. Big enough to walk.
+## KayKit Dungeon Remastered (CC0) map on a 4 m grid, split into room chunks.
+##
+## Rooms stream in when the player gets close and are handed to the deferred
+## reaper when the player leaves, so geometry, MultiMeshes and colliders of far
+## rooms are not resident during play.
 ##
 ## Pieces live in assets/kaykit/ (see assets/kaykit/ASSETS.md).
 
 const CELL := 4.0
 const K := "res://assets/kaykit/"
+const LOAD_RADIUS := 18.0
+const KEEP_RADIUS := 34.0
+
 ## Room rectangles in grid cells: x, z, width, depth.
 const ROOMS := [
 	Rect2i(4, 3, 16, 8),    # great arena (boss)
@@ -19,9 +25,15 @@ const ROOMS := [
 
 var _cells := {}
 var _origin := Vector3.ZERO
-var _floors := {}   # piece name -> Array[Transform3D]
-var _props := {}
-var _walls: Array = []  # [Vector3 pos, float yaw]
+var _room_of := {}            # Vector2i cell -> room index
+var _room_rects: Array = []   # Rect2 in world x/z per room
+var _data: Array = []         # per room: {floors:{}, props:{}, colliders:[]}
+var _loaded := {}             # room index -> Node3D
+var _pending: Array = []      # room indices waiting for their frame slot
+var _reaper: Node = null
+var _cache := {}              # piece -> Mesh (loaded once, shared)
+var _mats := {}               # piece -> Material sharing one atlas
+var _atlas: Texture2D = null  # the kit ships 26 identical copies of it
 
 func build() -> Dictionary:
 	for r in ROOMS:
@@ -29,8 +41,19 @@ func build() -> Dictionary:
 			for z in range(r.position.y, r.end.y):
 				_cells[Vector2i(x, z)] = true
 	_origin = Vector3(12 * CELL, 0, 12 * CELL)
+	for i in ROOMS.size():
+		var r: Rect2i = ROOMS[i]
+		var a := cell_world(r.position.x, r.position.y) - Vector3(CELL * 0.5, 0, CELL * 0.5)
+		var b := cell_world(r.end.x - 1, r.end.y - 1) + Vector3(CELL * 0.5, 0, CELL * 0.5)
+		_room_rects.append(Rect2(a.x, a.z, b.x - a.x, b.z - a.z))
+		_data.append({ "floors": {}, "props": {}, "colliders": [] })
+		for x in range(r.position.x, r.end.x):
+			for z in range(r.position.y, r.end.y):
+				_room_of[Vector2i(x, z)] = i
 	_make_geometry()
-	_flush()
+	_build_ground()
+	# the spawn room is there before the first frame; the rest streams in
+	warm(cell_world(11, 20), LOAD_RADIUS, true)
 	return {
 		"spawn": cell_world(11, 20),
 		"bonfire": cell_world(11, 19),
@@ -50,104 +73,214 @@ func cell_world(cx: int, cz: int) -> Vector3:
 func _is_floor(cx: int, cz: int) -> bool:
 	return _cells.has(Vector2i(cx, cz))
 
+# ------------------------------------------------------------ generation
+
 func _make_geometry() -> void:
-	var to_floor := func(cx: int, cz: int) -> void:
-		var p := cell_world(cx, cz)
-		var roll := absi((cx * 73856093) ^ (cz * 19349663)) % 100
+	for key in _cells.keys():
+		var c: Vector2i = key
+		var room: int = _room_of.get(c, 0)
+		var p := cell_world(c.x, c.y)
+		var roll := absi((c.x * 73856093) ^ (c.y * 19349663)) % 100
 		var piece := "floor_tile_large"
 		if roll < 8:
 			piece = "floor_tile_large_rocks"
 		elif roll < 12:
 			piece = "floor_dirt_large"
-		_add(_floors, piece, Transform3D(Basis(), p))
-
-	for key in _cells.keys():
-		var c: Vector2i = key
-		to_floor.call(c.x, c.y)
+		_add(room, "floors", piece, Transform3D(Basis(), p))
 		# walls grow where the floor stops, so rooms and corridors close up
 		if not _is_floor(c.x, c.y - 1):
-			_wall_at(cell_world(c.x, c.y) + Vector3(0, 0, -CELL * 0.5), 0.0)
+			_wall_at(room, p + Vector3(0, 0, -CELL * 0.5), 0.0)
 		if not _is_floor(c.x, c.y + 1):
-			_wall_at(cell_world(c.x, c.y) + Vector3(0, 0, CELL * 0.5), 0.0)
+			_wall_at(room, p + Vector3(0, 0, CELL * 0.5), 0.0)
 		if not _is_floor(c.x - 1, c.y):
-			_wall_at(cell_world(c.x, c.y) + Vector3(-CELL * 0.5, 0, 0), PI * 0.5)
+			_wall_at(room, p + Vector3(-CELL * 0.5, 0, 0), PI * 0.5)
 		if not _is_floor(c.x + 1, c.y):
-			_wall_at(cell_world(c.x, c.y) + Vector3(CELL * 0.5, 0, 0), PI * 0.5)
+			_wall_at(room, p + Vector3(CELL * 0.5, 0, 0), PI * 0.5)
 
-	# --- props ---
-	# arena pillars every four cells, so the fight has cover
+	# --- arena pillars every four cells, so the fight has cover
 	for cx in range(6, 18, 4):
 		for cz in range(4, 10, 4):
-			_add(_props, "pillar", Transform3D(Basis(), cell_world(cx, cz)))
-			_add_box_collision(cell_world(cx, cz) + Vector3(0, 2, 0), Vector3(1.5, 4.0, 1.5))
-	# torches on the arena north wall and the hall
+			var room := _room_at(cx, cz)
+			_add(room, "props", "pillar", Transform3D(Basis(), cell_world(cx, cz)))
+			_add_box_collision(room, cell_world(cx, cz) + Vector3(0, 2, 0), Vector3(1.5, 4.0, 1.5))
 	for cx in [5, 9, 13, 17]:
-		_add(_props, "torch_lit", Transform3D(Basis().rotated(Vector3.UP, PI), cell_world(cx, 3) + Vector3(0, 1.2, -1.7)))
-	_add(_props, "torch_lit", Transform3D(Basis(), cell_world(9, 20) + Vector3(0, 0.4, -1.7)))
-	_add(_props, "torch_lit", Transform3D(Basis(), cell_world(13, 20) + Vector3(0, 0.4, -1.7)))
+		_add(_room_at(cx, 3), "props", "torch_lit",
+			Transform3D(Basis().rotated(Vector3.UP, PI), cell_world(cx, 3) + Vector3(0, 1.2, -1.7)))
+	_add(_room_at(9, 20), "props", "torch_lit", Transform3D(Basis(), cell_world(9, 20) + Vector3(0, 0.4, -1.7)))
+	_add(_room_at(13, 20), "props", "torch_lit", Transform3D(Basis(), cell_world(13, 20) + Vector3(0, 0.4, -1.7)))
 	# treasure room on the east
-	_add(_props, "chest_gold", Transform3D(Basis().rotated(Vector3.UP, PI * 0.5), cell_world(22, 16)))
-	_add_box_collision(cell_world(22, 16) + Vector3(0, 0.65, 0), Vector3(1.7, 1.3, 1.45), PI * 0.5)
-	_add(_props, "barrel_large", Transform3D(Basis(), cell_world(21, 18)))
-	_add(_props, "crates_stacked", Transform3D(Basis(), cell_world(22, 19)))
-	_add(_props, "table_long", Transform3D(Basis().rotated(Vector3.UP, PI * 0.5), cell_world(21, 15)))
-	_add(_props, "banner_red", Transform3D(Basis(), cell_world(20, 17) + Vector3(0, 0.6, 1.6)))
+	var chest_room := _room_at(22, 16)
+	_add(chest_room, "props", "chest_gold", Transform3D(Basis().rotated(Vector3.UP, PI * 0.5), cell_world(22, 16)))
+	_add_box_collision(chest_room, cell_world(22, 16) + Vector3(0, 0.65, 0), Vector3(1.7, 1.3, 1.45), PI * 0.5)
+	_add(chest_room, "props", "barrel_large", Transform3D(Basis(), cell_world(21, 18)))
+	_add(chest_room, "props", "crates_stacked", Transform3D(Basis(), cell_world(22, 19)))
+	_add(chest_room, "props", "table_long", Transform3D(Basis().rotated(Vector3.UP, PI * 0.5), cell_world(21, 15)))
+	_add(chest_room, "props", "banner_red", Transform3D(Basis(), cell_world(20, 17) + Vector3(0, 0.6, 1.6)))
 	# training chamber on the west
-	_add(_props, "chest", Transform3D(Basis(), cell_world(1, 19)))
-	_add(_props, "rubble_large", Transform3D(Basis(), cell_world(2, 18)))
-	_add(_props, "keg", Transform3D(Basis(), cell_world(1, 16)))
+	var train_room := _room_at(2, 17)
+	_add(train_room, "props", "chest", Transform3D(Basis(), cell_world(1, 19)))
+	_add(train_room, "props", "rubble_large", Transform3D(Basis(), cell_world(2, 18)))
+	_add(train_room, "props", "keg", Transform3D(Basis(), cell_world(1, 16)))
 	# dressing along the hall
-	_add(_props, "banner_red", Transform3D(Basis(), cell_world(9, 15) + Vector3(0, 0.6, 1.6)))
-	_add(_props, "banner_red", Transform3D(Basis(), cell_world(14, 15) + Vector3(0, 0.6, 1.6)))
-	_add(_props, "chair", Transform3D(Basis(), cell_world(14, 20)))
-	_add(_props, "barrel_large", Transform3D(Basis(), cell_world(8, 15)))
+	var hall := _room_at(10, 17)
+	_add(hall, "props", "banner_red", Transform3D(Basis(), cell_world(9, 15) + Vector3(0, 0.6, 1.6)))
+	_add(hall, "props", "banner_red", Transform3D(Basis(), cell_world(14, 15) + Vector3(0, 0.6, 1.6)))
+	_add(hall, "props", "chair", Transform3D(Basis(), cell_world(14, 20)))
+	_add(hall, "props", "barrel_large", Transform3D(Basis(), cell_world(8, 15)))
 
-func _wall_at(pos: Vector3, yaw: float) -> void:
-	_walls.append([pos, yaw])
-	_add(_floors, "wall", Transform3D(Basis().rotated(Vector3.UP, yaw), pos))
-	_add_box_collision(pos + Vector3(0, 2, 0), Vector3(4.0, 4.0, 0.8), yaw)
+func _room_at(cx: int, cz: int) -> int:
+	return _room_of.get(Vector2i(cx, cz), 0)
 
-func _add(bucket: Dictionary, piece: String, xf: Transform3D) -> void:
-	if not bucket.has(piece):
-		bucket[piece] = []
-	bucket[piece].append(xf)
+func _wall_at(room: int, pos: Vector3, yaw: float) -> void:
+	_add(room, "floors", "wall", Transform3D(Basis().rotated(Vector3.UP, yaw), pos))
+	_add_box_collision(room, pos + Vector3(0, 2, 0), Vector3(4.0, 4.0, 0.8), yaw)
 
-## One MultiMeshInstance3D per piece type keeps the draw calls low on a phone.
-func _flush() -> void:
-	for piece in _floors:
-		_spawn_multimesh(piece, _floors[piece])
-	for piece in _props:
-		_spawn_multimesh(piece, _props[piece])
-	_build_ground()
+func _add(room: int, bucket: String, piece: String, xf: Transform3D) -> void:
+	var dict: Dictionary = _data[room][bucket]
+	if not dict.has(piece):
+		dict[piece] = []
+	dict[piece].append(xf)
 
-func _spawn_multimesh(piece: String, xfs: Array) -> void:
+func _add_box_collision(room: int, pos: Vector3, size: Vector3, yaw := 0.0) -> void:
+	_data[room]["colliders"].append([pos, size, yaw])
+
+# ------------------------------------------------------------- streaming
+
+## Registers the reaper used to free rooms without a hitch.
+func set_reaper(reaper: Node) -> void:
+	_reaper = reaper
+
+## Called from the game every few frames with the player position.
+func stream_update(pos: Vector3) -> void:
+	for i in _room_rects.size():
+		var d := _rect_distance(i, pos)
+		if d <= LOAD_RADIUS:
+			if not _loaded.has(i) and not _pending.has(i):
+				_pending.append(i)
+		elif d > KEEP_RADIUS and _loaded.has(i):
+			_unload(i)
+
+## Loading screen version: everything nearby exists before play starts.
+func warm(pos: Vector3, radius: float, sync: bool) -> void:
+	for i in _room_rects.size():
+		if _rect_distance(i, pos) <= radius and not _loaded.has(i):
+			_pending.append(i)
+	if sync:
+		while not _pending.is_empty():
+			_load_room(_pending.pop_front())
+
+func loaded_rooms() -> int:
+	return _loaded.size()
+
+func pending_rooms() -> int:
+	return _pending.size()
+
+func _rect_distance(i: int, p: Vector3) -> float:
+	var r: Rect2 = _room_rects[i]
+	var cx := clampf(p.x, r.position.x, r.end.x)
+	var cz := clampf(p.z, r.position.y, r.end.y)
+	return Vector2(p.x - cx, p.z - cz).length()
+
+func _process(_delta: float) -> void:
+	# one room per frame: streaming happens while the player walks
+	if not _pending.is_empty():
+		_load_room(_pending.pop_front())
+
+func _load_room(i: int) -> void:
+	if _loaded.has(i):
+		return
+	var root := Node3D.new()
+	root.name = "Room%d" % i
+	add_child(root)
+	var data: Dictionary = _data[i]
+	for piece in data["floors"]:
+		_spawn_multimesh(root, piece, data["floors"][piece])
+	for piece in data["props"]:
+		_spawn_multimesh(root, piece, data["props"][piece])
+	for c in data["colliders"]:
+		_add_room_collision(root, c[0], c[1], c[2])
+	_loaded[i] = root
+
+func _unload(i: int) -> void:
+	var node: Node3D = _loaded.get(i)
+	_loaded.erase(i)
+	if node == null or not is_instance_valid(node):
+		return
+	if _reaper != null and is_instance_valid(_reaper):
+		_reaper.enqueue(node)
+	else:
+		node.queue_free()
+
+## Meshes are loaded once and shared by every room: the kit uses one atlas.
+func _mesh_for(piece: String) -> Mesh:
+	if _cache.has(piece):
+		return _cache[piece]
 	var scene: PackedScene = load(K + piece + ".glb")
 	if scene == null:
 		push_warning("missing map piece " + piece)
-		return
+		return null
 	var node: Node3D = scene.instantiate()
 	var src: MeshInstance3D = node.find_child("*", true, false) as MeshInstance3D
 	if src == null:
 		for m in node.find_children("*", "MeshInstance3D", true, false):
 			src = m
 			break
+	var mesh: Mesh = null
+	if src != null:
+		mesh = src.mesh
+	node.free()
+	_cache[piece] = mesh
+	return mesh
+
+## The 26 GLBs carry byte-identical copies of one 1024 atlas (checked with
+## md5), so every room samples the same texture: 26 textures -> 1 in VRAM.
+func _shared_atlas() -> Texture2D:
+	if _atlas == null:
+		_atlas = load(K + "chest_dungeon_texture.png")
+	return _atlas
+
+func _material_for(piece: String, mesh: Mesh) -> Material:
+	if _mats.has(piece):
+		return _mats[piece]
+	var src: Material = mesh.surface_get_material(0) if mesh.get_surface_count() > 0 else null
 	if src == null:
-		node.free()
+		_mats[piece] = null
+		return null
+	var mat: StandardMaterial3D = src.duplicate()
+	mat.albedo_texture = _shared_atlas()
+	_mats[piece] = mat
+	return mat
+
+## One MultiMeshInstance3D per piece type keeps the draw calls low on a phone.
+func _spawn_multimesh(root: Node3D, piece: String, xfs: Array) -> void:
+	var mesh := _mesh_for(piece)
+	if mesh == null:
 		return
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = src.mesh
+	mm.mesh = mesh
 	mm.instance_count = xfs.size()
 	for i in xfs.size():
-		mm.set_instance_transform(i, (xfs[i] as Transform3D) * src.transform)
+		mm.set_instance_transform(i, xfs[i])
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
+	mmi.material_override = _material_for(piece, mesh)
 	mmi.name = piece
-	add_child(mmi)
-	node.free()
+	root.add_child(mmi)
+
+func _add_room_collision(root: Node3D, pos: Vector3, size: Vector3, yaw := 0.0) -> void:
+	var body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	body.add_child(shape)
+	body.position = pos
+	body.rotation.y = yaw
+	root.add_child(body)
 
 ## One physics plane under everything: tiles are visual only, this is what the
-## player actually stands on.
+## player actually stands on. It never unloads, so walking never falls through.
 func _build_ground() -> void:
 	var body := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
@@ -157,15 +290,4 @@ func _build_ground() -> void:
 	shape.shape = box
 	body.add_child(shape)
 	body.position = Vector3(12 * CELL, -1.0, 12 * CELL) - _origin
-	add_child(body)
-
-func _add_box_collision(pos: Vector3, size: Vector3, yaw := 0.0) -> void:
-	var body := StaticBody3D.new()
-	var shape := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = size
-	shape.shape = box
-	body.add_child(shape)
-	body.position = pos
-	body.rotation.y = yaw
 	add_child(body)

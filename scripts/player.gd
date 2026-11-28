@@ -602,20 +602,60 @@ func _melee_hit(reach: float, dmg: float) -> void:
 
 var _fx_pool: Array[MeshInstance3D] = []
 
+## Slash arcs are reused: one mesh + material per slot, hidden between swings,
+## so a swing costs no allocation and no shader compile mid-fight.
 func _swing_fx(color: Color) -> void:
+	var mi: MeshInstance3D = null
+	for m in _fx_pool:
+		if not m.visible:
+			mi = m
+			break
+	if mi == null:
+		mi = _new_fx_torus()
+		_fx_pool.append(mi)
+	var mat: StandardMaterial3D = mi.material_override
+	mat.albedo_color = Color(color.r, color.g, color.b, 0.6)
+	mat.emission = color
+	mi.visible = true
+	mi.transparency = 0.0
+	mi.scale = Vector3.ONE
+	mi.position = weapon_tip.global_position
+	mi.rotation_degrees = Vector3(70, model.rotation.y, 0)
+	var tw := mi.create_tween()
+	tw.tween_property(mi, "scale", Vector3.ONE * 1.8, 0.18)
+	tw.parallel().tween_property(mi, "transparency", 1.0, 0.18)
+	tw.tween_callback(func() -> void: mi.visible = false)
+
+func _new_fx_torus() -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var mesh := TorusMesh.new()
 	mesh.inner_radius = 0.7
 	mesh.outer_radius = 1.0
 	mi.mesh = mesh
-	mi.material_override = _emissive(color)
-	mi.position = weapon_tip.global_position
-	mi.rotation_degrees = Vector3(70, model.rotation.y, 0)
+	mi.material_override = _emissive(Color(1, 1, 1, 0.6))
+	mi.visible = false
 	get_parent().add_child(mi)
-	var tw := mi.create_tween()
-	tw.tween_property(mi, "scale", Vector3.ONE * 1.8, 0.18)
-	tw.parallel().tween_property(mi, "transparency", 1.0, 0.18)
-	tw.tween_callback(mi.queue_free)
+	return mi
+
+## Shader pre-warm: draw the slash material once at load, so the first swing
+## does not compile a pipeline in front of the player.
+func prewarm_fx() -> void:
+	_swing_fx_material_compile()
+	if lock_marker == null:
+		_make_lock_marker()
+
+func _swing_fx_material_compile() -> void:
+	var mi: MeshInstance3D = _fx_pool[0] if not _fx_pool.is_empty() else _new_fx_torus()
+	if _fx_pool.is_empty():
+		_fx_pool.append(mi)
+	mi.position = global_position + Vector3(0, 1.2, 0)
+	mi.scale = Vector3.ONE * 0.05
+	mi.visible = true
+	# one rendered frame is enough for the pipeline to exist
+	await get_tree().process_frame
+	await get_tree().process_frame
+	mi.visible = false
+	mi.scale = Vector3.ONE
 
 func _emissive(color: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -628,8 +668,15 @@ func _emissive(color: Color) -> StandardMaterial3D:
 	return m
 
 func _shoot(kind: String, dmg: float, speed: float, color: Color) -> void:
-	var proj := Area3D.new()
-	proj.set_script(preload("res://scripts/projectile.gd"))
+	var game := get_parent()
+	var proj: Node3D = null
+	if game != null and game.get("proj_pool") != null:
+		proj = game.proj_pool.acquire()
+		proj.pool = game.proj_pool
+	if proj == null:
+		proj = Area3D.new()
+		proj.set_script(preload("res://scripts/projectile.gd"))
+		game.add_child(proj)
 	proj.setup(dmg, speed, color, "enemies", kind)
 	var tip := weapon_tip.global_position
 	tip.y = 1.3
@@ -638,7 +685,6 @@ func _shoot(kind: String, dmg: float, speed: float, color: Color) -> void:
 		target_dir = (locked_target.global_position + Vector3.UP - tip).normalized()
 	proj.dir = target_dir.normalized()
 	proj.shooter = self
-	get_parent().add_child(proj)
 	# start clear of the shooter's own capsule, otherwise the shot hits it at once
 	proj.global_position = tip + proj.dir * 0.9
 
@@ -660,7 +706,8 @@ func _make_lock_marker() -> void:
 	ring.material_override = m
 	ring.rotation_degrees.x = 90
 	lock_marker.add_child(ring)
-	get_tree().current_scene.add_child(lock_marker)
+	var host: Node = get_tree().current_scene if get_tree().current_scene != null else get_parent()
+	host.add_child(lock_marker)
 	lock_marker.visible = false
 
 func _toggle_lock_on() -> void:

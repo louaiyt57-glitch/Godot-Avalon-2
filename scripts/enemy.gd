@@ -181,6 +181,8 @@ func take_hit(dmg: float, from: Vector3) -> void:
 		state_time = core.get_stun_left()
 
 var knockback := Vector3.ZERO
+var home := Vector3.ZERO
+var death_tween: Tween
 
 func _update_anim() -> void:
 	if actor == null:
@@ -198,12 +200,20 @@ func _update_anim() -> void:
 		_:
 			actor.play("HumanArmature|Idle", 0.25, 1.0)
 
+## Hits go into the C++ ledger as plain structs; the game merges them per
+## target and shows one pooled number a frame instead of one node per hit.
 func _spawn_damage(amount: float, heavy: bool) -> void:
-	var n := Label3D.new()
-	n.set_script(preload("res://scripts/damage_number.gd"))
-	get_parent().add_child(n)
-	n.global_position = global_position + Vector3(0, 1.9, 0) + Vector3(randf_range(-0.3, 0.3), 0, randf_range(-0.3, 0.3))
-	n.setup(amount, heavy)
+	var game := _game()
+	if game != null and game.hit_ledger != null:
+		game.hit_ledger.record(self, amount, heavy)
+	elif game != null and game.has_method("show_damage"):
+		game.show_damage(global_position + Vector3(0, 1.9, 0), amount, heavy)
+
+func _game() -> Node:
+	var n := get_parent()
+	while n != null and not n.has_method("add_souls"):
+		n = n.get_parent()
+	return n
 
 func _die() -> void:
 	state = "dead"
@@ -212,12 +222,56 @@ func _die() -> void:
 	collision_layer = 0
 	remove_from_group("enemies")
 	defeated.emit()
-	var game := get_parent()
+	var game := _game()
 	if game != null and game.has_method("add_souls"):
 		game.add_souls(soul_value)
-	var tw := create_tween()
-	tw.tween_property(model, "rotation_degrees:x", -90.0, 0.6)
-	tw.parallel().tween_property(model, "transparency", 0.0, 0.1)
-	tw.tween_interval(2.0)
-	tw.tween_property(model, "transparency", 1.0, 1.5)
-	tw.tween_callback(queue_free)
+	if death_tween != null and death_tween.is_valid():
+		death_tween.kill()
+	death_tween = create_tween()
+	death_tween.tween_property(model, "rotation_degrees:x", -90.0, 0.6)
+	death_tween.parallel().tween_property(model, "transparency", 0.0, 0.1)
+	death_tween.tween_interval(2.0)
+	death_tween.tween_method(_set_transparency, 0.0, 1.0, 1.5)
+	death_tween.tween_callback(_finish_death)
+
+func _set_transparency(t: float) -> void:
+	if model == null:
+		return
+	for m in model.find_children("*", "MeshInstance3D", true, false):
+		m.transparency = t
+
+func _finish_death() -> void:
+	var game := _game()
+	if game != null and game.has_method("release_enemy"):
+		game.release_enemy(self)
+	else:
+		queue_free()
+
+## Called by the C++ NodePool before the enemy is parked.
+func on_pool_release() -> void:
+	if death_tween != null and death_tween.is_valid():
+		death_tween.kill()
+	state = "dead"
+
+## Called by the C++ NodePool when the enemy is reused.
+func on_pool_acquire() -> void:
+	hp = max_hp
+	state = "idle"
+	state_time = 0.0
+	velocity = Vector3.ZERO
+	knockback = Vector3.ZERO
+	player = null
+	global_position = home
+	if model != null:
+		model.rotation_degrees = Vector3.ZERO
+		model.scale = Vector3.ONE
+		_set_transparency(0.0)
+	if body_mat != null:
+		body_mat.emission_enabled = false
+	if core != null:
+		core.reset(poise_max)
+	if actor != null:
+		actor.play("HumanArmature|Idle", 0.1)
+	if not is_in_group("enemies"):
+		add_to_group("enemies")
+	collision_layer = 2

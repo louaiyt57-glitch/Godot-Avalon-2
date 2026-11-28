@@ -1,6 +1,9 @@
 #include <godot_cpp/core/class_db.hpp>
 #include "combat_core.h"
+#include "deferred_reaper.h"
+#include "hit_ledger.h"
 #include "hit_stop.h"
+#include "node_pool.h"
 #include "player_combat.h"
 #include "player_motor.h"
 #include "teleport_dodge.h"
@@ -14,6 +17,9 @@ static void avalon_init_level(ModuleInitializationLevel p_level) {
 		ClassDB::register_class<avalon::PlayerCombat>();
 		ClassDB::register_class<avalon::HitStop>();
 		ClassDB::register_class<avalon::TeleportDodge>();
+		ClassDB::register_class<avalon::NodePool>();
+		ClassDB::register_class<avalon::DeferredReaper>();
+		ClassDB::register_class<avalon::HitLedger>();
 	}
 }
 

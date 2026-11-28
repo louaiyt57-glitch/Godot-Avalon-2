@@ -9,8 +9,19 @@ const PlayerScript := preload("res://scripts/player.gd")
 const WorldMapScript := preload("res://scripts/world_map.gd")
 const QuestScript := preload("res://scripts/quests.gd")
 
+const EnemyScene := preload("res://scenes/enemy.tscn")
+const DamageScene := preload("res://scenes/damage_number.tscn")
+const ProjectileScene := preload("res://scenes/projectile.tscn")
+
 var souls: int = 0
 var world_info: Dictionary = {}
+var enemy_pool: Node
+var label_pool: Node
+var proj_pool: Node
+var reaper: Node
+var hit_ledger: Node
+var world: Node3D
+var _stream_t := 0.0
 var quests: Node
 var player: CharacterBody3D
 var boss: CharacterBody3D
@@ -43,13 +54,67 @@ const ENEMY_SPOTS := [
 
 func _ready() -> void:
 	_build_environment()
+	_build_pooling()
 	_build_arena()
 	_spawn_bonfire()
 	_spawn_player()
+	if player != null and player.has_method("prewarm_fx"):
+		player.prewarm_fx()
 	_spawn_enemies()
 	_spawn_boss()
 	_spawn_treasure()
 	_build_ui()
+
+## C++ side of memory management: pooling, batched freeing, struct hit ledger.
+func _build_pooling() -> void:
+	reaper = ClassDB.instantiate("DeferredReaper")
+	reaper.name = "Reaper"
+	reaper.set_per_frame(2)
+	add_child(reaper)
+
+	hit_ledger = ClassDB.instantiate("HitLedger")
+	hit_ledger.name = "HitLedger"
+	add_child(hit_ledger)
+
+	enemy_pool = ClassDB.instantiate("NodePool")
+	enemy_pool.name = "EnemyPool"
+	add_child(enemy_pool)
+	enemy_pool.configure(EnemyScene, enemy_spots().size())
+
+	label_pool = ClassDB.instantiate("NodePool")
+	label_pool.name = "DamagePool"
+	add_child(label_pool)
+	label_pool.configure(DamageScene, 10)
+
+	proj_pool = ClassDB.instantiate("NodePool")
+	proj_pool.name = "ProjectilePool"
+	add_child(proj_pool)
+	proj_pool.configure(ProjectileScene, 6)
+
+## One pooled number per target per frame; hits were merged in C++.
+func _flush_hits() -> void:
+	_stream_t += get_process_delta_time()
+	if _stream_t > 0.25 and world != null and player != null:
+		_stream_t = 0.0
+		world.stream_update(player.global_position)
+	if hit_ledger == null:
+		return
+	for hit in hit_ledger.flush():
+		var target = hit[0]
+		if is_instance_valid(target):
+			show_damage(target.global_position, hit[1], hit[2])
+func show_damage(at: Vector3, amount: float, heavy: bool) -> void:
+	var label: Label3D = label_pool.acquire()
+	if label == null:
+		return
+	label.pool = label_pool
+	label.global_position = at + Vector3(randf_range(-0.3, 0.3), 1.9, randf_range(-0.3, 0.3))
+	label.setup(amount, heavy)
+
+## A knight finished its death fade: park it in the pool for the next rest.
+func release_enemy(enemy: Node) -> void:
+	if enemy_pool != null and is_instance_valid(enemy):
+		enemy_pool.release(enemy)
 
 func add_souls(amount: int) -> void:
 	souls += amount
@@ -198,11 +263,12 @@ func _box(pos: Vector3, size: Vector3, mat: Material, parent: Node3D) -> MeshIns
 	return mi
 
 func _build_arena() -> void:
-	var world := Node3D.new()
+	world = Node3D.new()
 	world.name = "World"
 	world.set_script(WorldMapScript)
 	add_child(world)
 	world_info = world.build()
+	world.set_reaper(reaper)
 
 func _spawn_bonfire() -> void:
 	var bonfire := Node3D.new()
@@ -224,15 +290,20 @@ func _spawn_player() -> void:
 
 func _spawn_enemies() -> void:
 	for pos in enemy_spots():
-		_spawn_knight(pos + Vector3(0, 0.5, 0))
+		_spawn_knight(pos)
 
 func _spawn_knight(pos: Vector3) -> void:
-	var e := CharacterBody3D.new()
-	e.set_script(EnemyScript)
-	e.position = pos
+	var e: Node3D = enemy_pool.acquire()
+	if e == null:
+		return
+	pos += Vector3(0, 0.5, 0)
+	e.set("home", pos)
 	e.set_meta("home", pos)
-	e.defeated.connect(_on_enemy_defeated)
-	add_child(e)
+	e.global_position = pos
+	e.call("on_pool_acquire")
+	if not e.has_meta("wired"):
+		e.set_meta("wired", true)
+		e.defeated.connect(_on_enemy_defeated)
 
 func _on_enemy_defeated() -> void:
 	if quests != null:
@@ -266,11 +337,13 @@ func _respawn_enemies() -> void:
 	for pos in enemy_spots():
 		var occupied := false
 		for e in get_tree().get_nodes_in_group("enemies"):
-			if is_instance_valid(e) and e.has_meta("home") and e.get_meta("home").distance_to(pos) < 0.5:
-				occupied = true
-				break
+			if is_instance_valid(e) and e.has_meta("home"):
+				var h: Vector3 = e.get_meta("home")
+				if Vector2(h.x - pos.x, h.z - pos.z).length() < 0.5:
+					occupied = true
+					break
 		if not occupied:
-			_spawn_knight(pos + Vector3(0, 0.5, 0))
+			_spawn_knight(pos)
 
 func _spawn_boss() -> void:
 	boss = CharacterBody3D.new()
@@ -482,6 +555,7 @@ func _bar(ui: CanvasLayer, pos: Vector2, sz: Vector2, fill_color: Color) -> Colo
 var flash_t := 0.0
 
 func _process(delta: float) -> void:
+	_flush_hits()
 	if player == null:
 		return
 	var hp_ratio: float = clampf(player.hp / player.max_hp, 0.0, 1.0)
