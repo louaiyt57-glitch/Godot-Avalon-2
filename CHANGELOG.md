@@ -2,6 +2,38 @@
 
 All notable, player-facing changes to Avalon II. Newest first.
 
+## Unreleased — an objective needle that turns, and the lich actually being the lich
+
+### Added
+- A small brass chevron under the objective line turns toward the active
+  step's place, with the distance beside it in the HUD's own English style
+  ("37 M"). It is three lines of HUD, not a map — the souls answer to "where do
+  I go": no minimap, no icons cluttering the screen. It hides when you are
+  standing on the target, during the closing step, and once the opening chain is
+  done (`scripts/quests.gd`).
+- Distances resolve per step: the training arena, the bonfire, the chest, the
+  boss, the forest's middle, the town and the maze's lich.
+
+### Fixed
+- The lich tag went to whichever enemy happened to be first in the `enemies`
+  group, not to the lich that had just been spawned. Killing almost any enemy
+  could therefore satisfy the last quest step, and the real lich at the end of
+  the maze was not the one that counted. `_spawn_knight` now returns the node it
+  built and that node gets the tag (`scripts/game.gd`).
+
+### Checks
+- Headless probe (28 checks): the needle is built on the HUD layer; it points
+  straight up when the camera faces the target, right (π/2) for a target on the
+  camera's right and around (π) for a target behind; the distance matches the
+  real gap; it hides on the target and after the chain; all seven steps resolve
+  to a point; exactly one live enemy carries the lich tag and it stands at the
+  maze's lich point; four dungeon enemies killed and restored by
+  `_respawn_enemies()` all stand on their own spots again; 600-frame soak with
+  no script errors. `RESULT fails=0`.
+- Rendered frame under xvfb (GL compatibility): the chevron and "37 M" sit on
+  their own row under the objective text, gold on the dark stone, nothing
+  overlapping.
+
 ## Unreleased — sprint dust and a victory screen that works
 
 ### Added

@@ -28,6 +28,9 @@ var loot_rng := RandomNumberGenerator.new()
 var city_entered := false
 var upgrades := 0
 var world_info: Dictionary = {}
+## Anchors the objective needle points at; filled when the biomes are built.
+var lich_pos := Vector3(120.0, 0.0, 0.0)
+var city_pos := Vector3(300.0, 0.0, 0.0)
 var enemy_pool: Node
 var label_pool: Node
 var proj_pool: Node
@@ -575,8 +578,8 @@ func _spawn_biomes() -> void:
 		var p: Vector3 = maze_spots[i * 5 % maze_spots.size()]
 		_spawn_knight(Vector3(p.x, 0.0, p.z), "skeleton" if i % 3 == 0 else "minion", i % 5 == 0)
 	var lich_pos: Vector3 = maze_info.get("lich", Vector3(120, 0, 0))
-	_spawn_knight(lich_pos, "lich", true)
-	var last_lich: Node = get_tree().get_first_node_in_group("enemies")
+	self.lich_pos = lich_pos
+	var last_lich := _spawn_knight(lich_pos, "lich", true)
 	if last_lich != null:
 		last_lich.set_meta("lich", true)
 
@@ -597,10 +600,10 @@ func _spawn_biomes() -> void:
 		_spawn_knight(Vector3(300.0 + cos(a) * 22.0, 0.0, sin(a) * 22.0), "skeleton")
 	_spawn_knight(Vector3(300.0, 0.0, -46.0), "cyclops", true)
 
-func _spawn_knight(pos: Vector3, kind := "", elite := false) -> void:
+func _spawn_knight(pos: Vector3, kind := "", elite := false) -> Node3D:
 	var e: Node3D = enemy_pool.acquire()
 	if e == null:
-		return
+		return null
 	if e.has_method("set_elite"):
 		e.call("set_elite", elite)
 	if kind != "":
@@ -613,6 +616,7 @@ func _spawn_knight(pos: Vector3, kind := "", elite := false) -> void:
 	if not e.has_meta("wired"):
 		e.set_meta("wired", true)
 		e.defeated.connect(_on_enemy_defeated)
+	return e
 
 func _on_enemy_defeated() -> void:
 	if quests != null:
