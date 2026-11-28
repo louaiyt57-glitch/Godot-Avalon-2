@@ -80,6 +80,10 @@ var souls_pending := 0
 
 func _ready() -> void:
 	add_to_group("player")
+	# Physics runs at 30 Hz, the screen at up to 60: interpolate the player and
+	# its camera between ticks so motion is smooth (the game root turns it OFF
+	# for everything else, which is moved from _process/tweens).
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 	collision_layer = Layers.PLAYER
 	collision_mask = Layers.WORLD
 
@@ -171,10 +175,41 @@ func _setup_mannequin() -> void:
 		for a in baked.get_animation_list():
 			lib.add_animation(a, baked.get_animation(a))
 	anim.play("Idle")
+	rig_root = u1_root
+	if STEPPED_ANIM:
+		stepper = Node.new()
+		stepper.set_script(preload("res://scripts/stepped_anim.gd"))
+		stepper.name = "SteppedAnim"
+		add_child(stepper)
+		stepper.setup(anim, STEP_FPS_LOCOMOTION)
+
+# --- stylised "on twos" animation (see scripts/stepped_anim.gd) ---
+# Set STEPPED_ANIM to false for smooth, full-rate animation again.
+const STEPPED_ANIM := true
+const STEP_FPS_LOCOMOTION := 12.0  # idle / run: the choppy look
+const STEP_FPS_ACTION := 20.0      # attacks / roll: still snappy, hit timing stays readable
+var stepper: Node = null
+var rig_root: Node3D = null
+
+# Locomotion feel
+const JOG_REF_SPEED := 4.4      # ground speed at which Jog_Fwd plays at 1.0x (stops foot sliding)
+const SPRINT_REF_SPEED := 7.4
+const LEAN_JOG := 0.087     # ~5 degrees
+const LEAN_SPRINT := 0.192  # ~11 degrees
+var _lean := 0.0
+var _loco := "Idle"
+const LOCOMOTION_CLIPS := ["Idle", "Jog_Fwd", "Sprint"]
 
 func _play(anim_name: String, blend := 0.15, speed := 1.0) -> void:
-	if anim != null and anim.has_animation(anim_name) and anim.current_animation != anim_name:
+	if anim == null or not anim.has_animation(anim_name):
+		return
+	if stepper != null:
+		stepper.set_fps(STEP_FPS_LOCOMOTION if anim_name in LOCOMOTION_CLIPS else STEP_FPS_ACTION)
+	if anim.current_animation != anim_name:
+		anim.speed_scale = 1.0  # clear any locomotion speed matching from the previous clip
 		anim.play(anim_name, blend, speed)
+		if stepper != null:
+			stepper.kick()
 
 var weapon_models: Array[Node3D] = []
 var hand_slot: BoneAttachment3D = null
@@ -370,16 +405,64 @@ func _physics_process(delta: float) -> void:
 				_do_weapon_effect()
 			if state_time <= 0.0:
 				state = "move"
+			_action_physics(delta)
 			move_and_slide()
 		"drink":
 			state_time -= delta
 			if state_time <= 0.0:
 				state = "move"
+			_action_physics(delta)
 			move_and_slide()
 	_process_camera(delta)
 	if lock_marker != null and locked_target != null and is_instance_valid(locked_target):
 		lock_marker.global_position = locked_target.global_position + Vector3.UP * 2.1
 		lock_marker.rotate_y(get_physics_process_delta_time() * 2.0)
+
+## While attacking / casting / drinking the C++ motor is not running, so
+## nothing used to slow the body down or pull it to the ground: a sprint into a
+## swing slid on at full speed, and an attack in mid-air hovered. This adds
+## friction (the lunge below decays through it) and gravity.
+const ACTION_FRICTION := 28.0
+const LUNGE_LIGHT := 3.2
+const LUNGE_HEAVY := 5.0
+
+func _action_physics(delta: float) -> void:
+	if is_on_floor():
+		velocity.y = -2.0
+	else:
+		velocity.y = maxf(velocity.y - GRAVITY * FALL_GRAVITY_MULT * delta, -TERMINAL_FALL)
+	var h := Vector2(velocity.x, velocity.z).move_toward(Vector2.ZERO, ACTION_FRICTION * delta)
+	velocity.x = h.x
+	velocity.z = h.y
+
+## Melee attack assist: turn toward the lock-on target, or toward where the
+## stick / keys point, then step forward a little so the swing has weight and
+## closes the gap (the "lunge" of a dash strike). Uses the model's visible
+## front (+Z), the same axis the motor turns toward when running.
+func _attack_assist(heavy: bool) -> void:
+	var d := Vector3.ZERO
+	if locked_target != null and is_instance_valid(locked_target):
+		d = locked_target.global_position - global_position
+	else:
+		var iv := touch_iv
+		if iv.length_squared() < 0.01:
+			iv = Vector2.ZERO
+			if Input.is_key_pressed(KEY_A): iv.x -= 1
+			if Input.is_key_pressed(KEY_D): iv.x += 1
+			if Input.is_key_pressed(KEY_W): iv.y -= 1
+			if Input.is_key_pressed(KEY_S): iv.y += 1
+		if iv.length_squared() > 0.01:
+			d = _basis_yaw() * Vector3(iv.x, 0, iv.y)
+	d.y = 0.0
+	if d.length_squared() < 0.0001:
+		var yaw := model.rotation.y
+		d = Vector3(sin(yaw), 0.0, cos(yaw))
+	else:
+		d = d.normalized()
+		model.rotation.y = atan2(d.x, d.z)
+	var lunge := LUNGE_HEAVY if heavy else LUNGE_LIGHT
+	velocity.x = d.x * lunge
+	velocity.z = d.z * lunge
 
 func _flush_buffer() -> void:
 	if buffer_time <= 0.0:
@@ -424,17 +507,53 @@ func _move_state(delta: float) -> void:
 	if motor != null:
 		motor.tick(delta, smooth_iv, sprinting, locked_target)
 		planar = Vector2(velocity.x, velocity.z).length()
-	if planar > SPRINT_SPEED * 0.85:
-		_play("Sprint")
-	elif planar > 0.6:
-		_play("Jog_Fwd")
-	else:
-		_play("Idle")
+	_update_locomotion(planar)
 
 	if Input.is_key_pressed(KEY_SPACE) and stamina >= ROLL_COST:
 		_start_roll(iv)
 	elif Input.is_key_pressed(KEY_F) and estus > 0 and hp < max_hp:
 		_drink()
+
+## Picks Idle / Jog / Sprint with hysteresis (no flicker between clips around a
+## threshold) and scales playback to the real ground speed so feet do not slide.
+func _update_locomotion(planar: float) -> void:
+	match _loco:
+		"Idle":
+			if planar > 0.6:
+				_loco = "Sprint" if planar > SPRINT_SPEED * 0.85 else "Jog_Fwd"
+		"Jog_Fwd":
+			if planar < 0.35:
+				_loco = "Idle"
+			elif planar > SPRINT_SPEED * 0.85:
+				_loco = "Sprint"
+		"Sprint":
+			if planar < 0.35:
+				_loco = "Idle"
+			elif planar < SPRINT_SPEED * 0.7:
+				_loco = "Jog_Fwd"
+	_play(_loco)
+	if anim == null:
+		return
+	match _loco:
+		"Jog_Fwd":
+			anim.speed_scale = clampf(planar / JOG_REF_SPEED, 0.6, 1.3)
+		"Sprint":
+			anim.speed_scale = clampf(planar / SPRINT_REF_SPEED, 0.85, 1.15)
+		_:
+			anim.speed_scale = 1.0
+
+## Per-frame (not per physics tick) visual polish: lean the rig into the run.
+## The body keeps moving at the physics rate; only the look is smoothed here.
+func _process(delta: float) -> void:
+	if rig_root == null:
+		return
+	var target := 0.0
+	if state == "move":
+		var planar := Vector2(velocity.x, velocity.z).length()
+		var t := clampf((planar - JOG_REF_SPEED) / (SPRINT_REF_SPEED - JOG_REF_SPEED), 0.0, 1.0)
+		target = lerpf(LEAN_JOG, LEAN_SPRINT, t) * clampf(planar / JOG_REF_SPEED, 0.0, 1.0)
+	_lean = lerpf(_lean, target, 1.0 - exp(-10.0 * delta))
+	rig_root.rotation.x = _lean
 
 func _basis_yaw() -> Basis:
 	if motor != null:
@@ -573,6 +692,7 @@ func _start_attack(heavy: bool) -> bool:
 		state = "attack"
 		state_time = 0.5 if heavy else 0.38
 		_armed_at = state_time * 0.45
+		_attack_assist(heavy)
 		if weapon == 1:
 			combo_step = (combo_step + 1) % 2
 			_play("Punch_Cross" if combo_step == 0 else "Punch_Jab", 0.05, 1.15)
@@ -827,6 +947,7 @@ func _die() -> void:
 ## Back to the bonfire after death: full resources, standing, hittable again.
 func revive(pos: Vector3) -> void:
 	global_position = pos
+	reset_physics_interpolation()  # no smoothing across the teleport
 	velocity = Vector3.ZERO
 	hp = max_hp
 	stamina = max_stamina
