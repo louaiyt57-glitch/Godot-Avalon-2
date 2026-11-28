@@ -430,6 +430,11 @@ func _physics_process(delta: float) -> void:
 			_action_physics(delta)
 			move_and_slide()
 	_footsteps(delta)
+	if locked_target != null and not _lock_target_alive(locked_target):
+		# The knight died (or was freed): drop the lock instead of strafing a corpse.
+		locked_target = null
+		if lock_marker != null:
+			lock_marker.visible = false
 	_process_camera(delta)
 	if lock_marker != null and locked_target != null and is_instance_valid(locked_target):
 		lock_marker.global_position = locked_target.global_position + Vector3.UP * 2.1
@@ -915,6 +920,17 @@ func _make_lock_marker() -> void:
 	var host: Node = get_tree().current_scene if get_tree().current_scene != null else get_parent()
 	host.add_child(lock_marker)
 	lock_marker.visible = false
+
+## A lock target is alive while it is still in the enemies group: a defeated
+## knight is removed from it, but the node lives on for its death animation.
+func _lock_target_alive(t: Node) -> bool:
+	if not is_instance_valid(t) or t.is_queued_for_deletion():
+		return false
+	if not t.is_in_group("enemies"):
+		return false
+	if "state" in t and str(t.get("state")) == "dead":
+		return false
+	return true
 
 func _toggle_lock_on() -> void:
 	if lock_marker == null:

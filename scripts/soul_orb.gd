@@ -7,6 +7,7 @@ var _t := 0.0
 var _orb: MeshInstance3D
 
 func _ready() -> void:
+	add_to_group("soul_orbs")
 	monitoring = true
 	monitorable = true
 	collision_layer = 0

@@ -335,7 +335,6 @@ func _die() -> void:
 		death_tween.kill()
 	death_tween = create_tween()
 	death_tween.tween_property(model, "rotation_degrees:x", -90.0, 0.6)
-	death_tween.parallel().tween_property(model, "transparency", 0.0, 0.1)
 	death_tween.tween_interval(2.0)
 	death_tween.tween_method(_set_transparency, 0.0, 1.0, 1.5)
 	death_tween.tween_callback(_finish_death)

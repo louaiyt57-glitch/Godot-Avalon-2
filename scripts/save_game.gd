@@ -23,8 +23,10 @@ static func save_game(game: Node) -> bool:
 	var data := {
 		"version": VERSION,
 		"souls": int(game.get("souls")),
+		"upgrades": int(game.get("upgrades")),
 		"pos": [p.global_position.x, p.global_position.y, p.global_position.z],
 		"hp": float(p.get("hp")),
+		"max_hp": float(p.get("max_hp")),
 		"stamina": float(p.get("stamina")),
 		"mana": float(p.get("mana")),
 		"estus": int(p.get("estus")),
@@ -61,11 +63,14 @@ static func load_game(game: Node) -> bool:
 	if pos.size() == 3:
 		p.global_position = Vector3(float(pos[0]), float(pos[1]), float(pos[2]))
 	if p.has_method("set"):
-		p.set("hp", float(data.get("hp", p.get("max_hp"))))
+		var mhp := float(data.get("max_hp", p.get("max_hp")))
+		p.set("max_hp", mhp)
+		p.set("hp", minf(float(data.get("hp", mhp)), mhp))
 		p.set("stamina", float(data.get("stamina", p.get("max_stamina"))))
 		p.set("mana", float(data.get("mana", p.get("max_mana"))))
 		p.set("estus", int(data.get("estus", 3)))
 	game.set("souls", int(data.get("souls", 0)))
+	game.set("upgrades", int(data.get("upgrades", 0)))
 	if game.has_method("refresh_souls"):
 		game.refresh_souls()
 	var q: Node = game.get("quests")

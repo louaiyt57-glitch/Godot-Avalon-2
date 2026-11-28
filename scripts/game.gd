@@ -10,6 +10,7 @@ const WorldMapScript := preload("res://scripts/world_map.gd")
 const OpenWorldScript := preload("res://scripts/open_world.gd")
 const BiomeBuild := preload("res://scripts/biome_build.gd")
 const QuestScript := preload("res://scripts/quests.gd")
+const LootScript := preload("res://scripts/loot.gd")
 
 const EnemyScene := preload("res://scenes/enemy.tscn")
 const DamageScene := preload("res://scenes/damage_number.tscn")
@@ -18,8 +19,11 @@ const DebrisScene := preload("res://scenes/debris.tscn")
 
 ## Exponential fog density: ~5% of the scene is still visible at 3 / density metres.
 const FOG_DENSITY := 0.07
+## Estus carried after a chest that tops the flask up; the bonfire restocks to 3.
+const MAX_ESTUS := 5
 
 var souls: int = 0
+var loot_rng := RandomNumberGenerator.new()
 var city_entered := false
 var upgrades := 0
 var world_info: Dictionary = {}
@@ -108,6 +112,7 @@ func _ready() -> void:
 	# back ON. Everything else here is moved from _process or tweens, which would
 	# fight the interpolator.
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	loot_rng.randomize()
 	_build_environment()
 	_build_pooling()
 	_build_arena()
@@ -300,6 +305,10 @@ func _show_restart(bloodstain := false) -> void:
 ## Souls belong where the player fell: pile them into an orb at the death
 ## spot, empty the counter, and let the walk back earn them again.
 func _drop_souls() -> void:
+	# A new death replaces the old pile (even when this run carried nothing), so
+	# bloodstains never stack into a second payable orb.
+	for orb in get_tree().get_nodes_in_group("soul_orbs"):
+		orb.queue_free()
 	if souls <= 0 or player == null:
 		return
 	var orb := Area3D.new()
@@ -638,10 +647,24 @@ func _spawn_treasure() -> void:
 		if area.get_meta("opened") or not body.is_in_group("player"):
 			return
 		area.set_meta("opened", true)
-		add_souls(150)
+		_grant_treasure(LootScript.roll(loot_rng))
 		if quests != null:
 			quests.on_treasure())
 	add_child(area)
+
+## Applies one rolled chest reward. Kept separate from the area callback so the
+## headless check can award every row of the table without walking the map.
+func _grant_treasure(reward: Dictionary) -> void:
+	add_souls(int(reward.get("souls", 0)))
+	if player != null:
+		var estus := int(reward.get("estus", 0))
+		if estus > 0:
+			player.estus = mini(player.estus + estus, MAX_ESTUS)
+		if int(reward.get("upgrade", 0)) > 0:
+			upgrades += 1
+			player.max_hp += 10.0
+			player.hp = minf(player.hp + 10.0, player.max_hp)
+	_toast_line(LootScript.describe(reward))
 
 ## Re-fills every spot whose knight is gone (dead knights leave the
 ## "enemies" group, so their spot frees up for the bonfire or a death
