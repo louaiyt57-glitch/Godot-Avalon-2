@@ -14,6 +14,9 @@ const DamageScene := preload("res://scenes/damage_number.tscn")
 const ProjectileScene := preload("res://scenes/projectile.tscn")
 const DebrisScene := preload("res://scenes/debris.tscn")
 
+## Exponential fog density: ~5% of the scene is still visible at 3 / density metres.
+const FOG_DENSITY := 0.12
+
 var souls: int = 0
 var world_info: Dictionary = {}
 var enemy_pool: Node
@@ -318,9 +321,13 @@ func _build_environment() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_energy = 0.8
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.22, 0.20, 0.26)
-	# Lighter fog and glow: both are full-screen passes on a phone.
-	env.fog_density = 0.006
+	# Thick fog on purpose: everything past ~25 m fades into the fog colour and
+	# the sky is fogged too, so the far distance reads as a wall of mist.
+	env.fog_light_color = Color(0.10, 0.10, 0.14)
+	env.fog_density = FOG_DENSITY
+	env.fog_sky_affect = 1.0
+	env.fog_aerial_perspective = 0.0
+	# (glow stays light: it is a full-screen pass on a phone)
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = true
 	env.glow_intensity = 0.3
