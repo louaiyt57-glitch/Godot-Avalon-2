@@ -1,0 +1,83 @@
+extends RefCounted
+## Save/load for a run in progress. One JSON file in user:// so a phone that
+## kills the app keeps the souls, the quest and where you were standing.
+
+const PATH := "user://avalon_save.json"
+const VERSION := 1
+
+
+static func has_save() -> bool:
+	return FileAccess.file_exists(PATH)
+
+
+static func clear() -> void:
+	if has_save():
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+
+
+static func save_game(game: Node) -> bool:
+	var p: Node3D = game.get("player")
+	if p == null:
+		return false
+	var q: Node = game.get("quests")
+	var data := {
+		"version": VERSION,
+		"souls": int(game.get("souls")),
+		"pos": [p.global_position.x, p.global_position.y, p.global_position.z],
+		"hp": float(p.get("hp")),
+		"stamina": float(p.get("stamina")),
+		"mana": float(p.get("mana")),
+		"estus": int(p.get("estus")),
+		"quest": {
+			"progress": int(q.get("progress")) if q != null else 0,
+			"kills": int(q.get("kills")) if q != null else 0,
+			"completed": (q.get("completed") as Dictionary).keys() if q != null else [],
+		},
+	}
+	var f := FileAccess.open(PATH, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string(JSON.stringify(data))
+	f.close()
+	return true
+
+
+static func load_game(game: Node) -> bool:
+	if not has_save():
+		return false
+	var f := FileAccess.open(PATH, FileAccess.READ)
+	if f == null:
+		return false
+	var text := f.get_as_text()
+	f.close()
+	var parsed = JSON.parse_string(text)
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return false
+	var data: Dictionary = parsed
+	var p: Node3D = game.get("player")
+	if p == null:
+		return false
+	var pos: Array = data.get("pos", [])
+	if pos.size() == 3:
+		p.global_position = Vector3(float(pos[0]), float(pos[1]), float(pos[2]))
+	if p.has_method("set"):
+		p.set("hp", float(data.get("hp", p.get("max_hp"))))
+		p.set("stamina", float(data.get("stamina", p.get("max_stamina"))))
+		p.set("mana", float(data.get("mana", p.get("max_mana"))))
+		p.set("estus", int(data.get("estus", 3)))
+	game.set("souls", int(data.get("souls", 0)))
+	if game.has_method("refresh_souls"):
+		game.refresh_souls()
+	var q: Node = game.get("quests")
+	var qd: Dictionary = data.get("quest", {})
+	if q != null:
+		q.set("progress", int(qd.get("progress", 0)))
+		q.set("kills", int(qd.get("kills", 0)))
+		var done: Array = qd.get("completed", [])
+		var m: Dictionary = {}
+		for k in done:
+			m[str(k)] = true
+		q.set("completed", m)
+		if q.has_method("refresh"):
+			q.refresh()
+	return true

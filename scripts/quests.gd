@@ -10,6 +10,9 @@ const STEPS := [
 	{"id": "bonfire", "title": "استرح عند نار المخيم"},
 	{"id": "treasure", "title": "افتح صندوق الكنز في الغرفة الشرقية"},
 	{"id": "boss", "title": "اهزم الزعيم في الساحة الكبرى"},
+	{"id": "forest", "title": "اخرج من المتاهة واقضِ على 4 وحوش في الغابة", "goal": 4},
+	{"id": "town", "title": "ادخل المدينة من العصور الوسطى"},
+	{"id": "lich", "title": "اهزم الليتش في نهاية المتاهة"},
 ]
 
 var progress := 0        # index of the active step
@@ -47,23 +50,40 @@ func _process(delta: float) -> void:
 		if _toast_t <= 0.0:
 			toast.visible = false
 
+func refresh() -> void:
+	_refresh()
+
+
 func _refresh() -> void:
 	if progress >= STEPS.size():
 		label.text = "اكتملت المهام الأولى — تابع استكشاف الخريطة"
 		return
 	var s: Dictionary = STEPS[progress]
-	if s.id == "training":
+	if s.has("goal"):
 		label.text = "المهمة: %s  (%d/%d)" % [s.title, kills, s.goal]
 	else:
 		label.text = "المهمة: %s" % s.title
 
 func on_enemy_killed() -> void:
-	if progress >= STEPS.size() or STEPS[progress].id != "training":
+	if progress >= STEPS.size():
+		return
+	var s: Dictionary = STEPS[progress]
+	if not s.has("goal"):
 		return
 	kills += 1
-	if kills >= STEPS[progress].goal:
+	if kills >= int(s["goal"]):
 		_complete()
 	_refresh()
+
+
+func on_city() -> void:
+	if _is_active("town"):
+		_complete()
+
+
+func on_lich() -> void:
+	if _is_active("lich"):
+		_complete()
 
 func on_bonfire() -> void:
 	if _is_active("bonfire"):
@@ -84,6 +104,7 @@ func _complete() -> void:
 	var s: Dictionary = STEPS[progress]
 	completed[s.id] = true
 	progress += 1
+	kills = 0
 	toast.text = "أُنجزت المهمة: %s" % s.title
 	toast.visible = true
 	_toast_t = 3.0

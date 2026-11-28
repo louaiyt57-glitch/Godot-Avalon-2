@@ -177,6 +177,10 @@ func _physics_process(delta: float) -> void:
 	if global_position.y < home.y - 2.0:
 		global_position = home + Vector3.UP * 0.2
 		velocity = Vector3.ZERO
+	# An idle enemy far from the player skips its brain for this frame: the
+	# cheapest frame win on a phone with ~40 bodies in the open world.
+	if state == "idle" and player != null and global_position.distance_to(player.global_position) > 34.0:
+		return
 	if player == null:
 		var players := get_tree().get_nodes_in_group("player")
 		if players.size() > 0:
@@ -293,8 +297,15 @@ func _update_anim() -> void:
 
 ## Hits go into the C++ ledger as plain structs; the game merges them per
 ## target and shows one pooled number a frame instead of one node per hit.
+func _sfx(key: String, pitch: float = 1.0) -> void:
+	var a := get_tree().get_first_node_in_group("audio")
+	if a != null and a.has_method("play"):
+		a.play(key, pitch, 0.9)
+
+
 func _spawn_damage(amount: float, heavy: bool) -> void:
 	var game := _game()
+	_sfx("hit_heavy" if heavy else "hit", randf_range(0.94, 1.06))
 	if game != null and game.hit_ledger != null:
 		game.hit_ledger.record(self, amount, heavy)
 	elif game != null and game.has_method("show_damage"):
@@ -314,6 +325,8 @@ func _die() -> void:
 	remove_from_group("enemies")
 	defeated.emit()
 	var game := _game()
+	if has_meta("lich") and game != null and game.quests != null:
+		game.quests.on_lich()
 	if game != null and game.has_method("add_souls"):
 		game.add_souls(soul_value)
 	if game != null and game.has_method("spawn_debris"):

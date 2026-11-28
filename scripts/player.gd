@@ -429,10 +429,33 @@ func _physics_process(delta: float) -> void:
 				state = "move"
 			_action_physics(delta)
 			move_and_slide()
+	_footsteps(delta)
 	_process_camera(delta)
 	if lock_marker != null and locked_target != null and is_instance_valid(locked_target):
 		lock_marker.global_position = locked_target.global_position + Vector3.UP * 2.1
 		lock_marker.rotate_y(get_physics_process_delta_time() * 2.0)
+		var d := locked_target.global_position.distance_to(global_position)
+		if lock_mat != null:
+			if d < 3.4:
+				lock_mat.albedo_color = Color(0.45, 1.0, 0.45, 0.95)
+			elif d < 9.0:
+				lock_mat.albedo_color = Color(0.95, 0.8, 0.25, 0.9)
+			else:
+				lock_mat.albedo_color = Color(0.95, 0.4, 0.3, 0.85)
+
+## Footsteps: the only steady sound in the game, so it is driven by distance
+## travelled rather than a timer, and it stops the moment the body stops.
+func _footsteps(delta: float) -> void:
+	var speed := Vector2(velocity.x, velocity.z).length()
+	if not is_on_floor() or speed < 1.5:
+		_step_t = 0.0
+		return
+	_step_t += delta * speed
+	var stride := 1.9
+	if _step_t >= stride:
+		_step_t = 0.0
+		_sfx("step", randf_range(0.9, 1.1), 0.5 if speed < 6.0 else 0.75)
+
 
 ## While attacking / casting / drinking the C++ motor is not running, so
 ## nothing used to slow the body down or pull it to the ground: a sprint into a
@@ -696,16 +719,19 @@ func _start_attack(heavy: bool) -> bool:
 	attack_armed = true
 	if weapon == 2:
 		state = "bow"
+		_sfx("bow", randf_range(0.96, 1.05))
 		state_time = 0.55
 		_armed_at = 0.3
 		_play("Bow_Draw", 0.12, 1.0)
 	elif weapon == 3:
 		state = "cast"
+		_sfx("magic", randf_range(0.96, 1.05))
 		state_time = 0.7
 		_armed_at = 0.4
 		_play("Cast_Charge", 0.1, 1.05)
 	else:
 		state = "attack"
+		_sfx("swing", randf_range(0.92, 1.08) if not heavy else 0.8)
 		state_time = 0.5 if heavy else 0.38
 		_armed_at = state_time * 0.45
 		_attack_assist(heavy)
@@ -864,6 +890,8 @@ func _shoot(kind: String, dmg: float, speed: float, color: Color) -> void:
 # ---------------------------------------------------------------- lock-on & damage
 
 var lock_marker: Node3D
+var lock_mat: StandardMaterial3D
+var _step_t := 0.0
 
 func _make_lock_marker() -> void:
 	lock_marker = Node3D.new()
@@ -875,6 +903,7 @@ func _make_lock_marker() -> void:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.albedo_color = Color(0.95, 0.75, 0.2, 0.9)
+	lock_mat = m
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	ring.material_override = m
 	ring.rotation_degrees.x = 90
@@ -938,7 +967,14 @@ func take_hit(dmg: float, from: Vector3) -> void:
 
 var shake := 0.0
 
+func _sfx(key: String, pitch: float = 1.0, gain: float = 0.9) -> void:
+	var a := get_tree().get_first_node_in_group("audio")
+	if a != null and a.has_method("play"):
+		a.play(key, pitch, gain)
+
+
 func _die() -> void:
+	_sfx("death", 1.0)
 	state = "dead"
 	dead_immune = true
 	collision_layer = 0

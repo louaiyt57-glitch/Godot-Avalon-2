@@ -60,5 +60,8 @@ func _process(_delta: float) -> void:
 			game._respawn_enemies()
 		if game != null and game.quests != null:
 			game.quests.on_bonfire()
+		# resting is the checkpoint: write the run to disk right here
+		if game != null and game.has_method("save_run"):
+			game.save_run()
 	elif global_position.distance_to(p.global_position) > 8.0:
 		restocked = false

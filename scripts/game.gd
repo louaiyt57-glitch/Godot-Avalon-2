@@ -20,6 +20,8 @@ const DebrisScene := preload("res://scenes/debris.tscn")
 const FOG_DENSITY := 0.07
 
 var souls: int = 0
+var city_entered := false
+var upgrades := 0
 var world_info: Dictionary = {}
 var enemy_pool: Node
 var label_pool: Node
@@ -58,6 +60,8 @@ var fog_btn: Button
 var glow_btn: Button
 var shadow_btn: Button
 var enemy_btn: Button
+var volume_btn: Button
+var upgrade_btn: Button
 var fps_label: Label
 ## Isolation switches for finding a frame-rate killer on the phone: each one
 ## turns a single expensive pass off so the player can watch the FPS counter.
@@ -153,6 +157,9 @@ func _build_pooling() -> void:
 	reaper.set_per_frame(2)
 	add_child(reaper)
 
+	_make_audio()
+	get_tree().create_timer(1.2).timeout.connect(func() -> void:
+		_toast_line("اسحب الشاشة لتدوير الكاميرا — LOCK يثبّت الهدف"))
 	hit_ledger = ClassDB.instantiate("HitLedger")
 	hit_ledger.name = "HitLedger"
 	add_child(hit_ledger)
@@ -214,6 +221,33 @@ func show_damage(at: Vector3, amount: float, heavy: bool) -> void:
 func release_enemy(enemy: Node) -> void:
 	if enemy_pool != null and is_instance_valid(enemy):
 		enemy_pool.release(enemy)
+
+const SaveGame := preload("res://scripts/save_game.gd")
+const AudioScript := preload("res://scripts/audio.gd")
+
+
+var audio: Node
+
+
+func _make_audio() -> void:
+	audio = AudioScript.new()
+	audio.name = "Audio"
+	add_child(audio)
+	audio.add_to_group("audio")
+
+
+func save_run() -> bool:
+	return SaveGame.save_game(self)
+
+
+func load_run() -> bool:
+	return SaveGame.load_game(self)
+
+
+func refresh_souls() -> void:
+	if souls_label != null:
+		souls_label.text = "SOULS  %d" % souls
+
 
 func add_souls(amount: int) -> void:
 	souls += amount
@@ -512,6 +546,9 @@ func _spawn_biomes() -> void:
 		_spawn_knight(Vector3(p.x, 0.0, p.z), "skeleton" if i % 3 == 0 else "minion", i % 5 == 0)
 	var lich_pos: Vector3 = maze_info.get("lich", Vector3(120, 0, 0))
 	_spawn_knight(lich_pos, "lich", true)
+	var last_lich: Node = get_tree().get_first_node_in_group("enemies")
+	if last_lich != null:
+		last_lich.set_meta("lich", true)
 
 	# forest: the widest species mix, one of each of the wild set
 	var forest := [Vector3(160, 0, -34), Vector3(172, 0, 26), Vector3(186, 0, -12),
@@ -550,6 +587,14 @@ func _spawn_knight(pos: Vector3, kind := "", elite := false) -> void:
 func _on_enemy_defeated() -> void:
 	if quests != null:
 		quests.on_enemy_killed()
+
+
+func _check_city_entry() -> void:
+	if quests == null or player == null or city_entered:
+		return
+	if player.global_position.x > 252.0:
+		city_entered = true
+		quests.on_city()
 
 ## Three reused chunks per corpse. They rest, freeze after two seconds and go
 ## back to the pool, so a hall full of dead knights adds no physics work.
@@ -859,6 +904,22 @@ func _build_pause_menu() -> void:
 		Quality.cycle_fps_lock())
 	box.add_child(fps_btn)
 
+	volume_btn = _menu_button("", Color(0.22, 0.26, 0.34, 0.9), func() -> void:
+		_cycle_volume())
+	box.add_child(volume_btn)
+	var save_b := _menu_button("حفظ اللعبة الآن", Color(0.26, 0.36, 0.28, 0.9), func() -> void:
+		if save_run():
+			_toast_line("تم الحفظ"))
+	box.add_child(save_b)
+	var load_b := _menu_button("تحميل آخر حفظ", Color(0.3, 0.3, 0.4, 0.9), func() -> void:
+		if load_run():
+			_toast_line("تم التحميل")
+			_set_paused(false))
+	box.add_child(load_b)
+	upgrade_btn = _menu_button("", Color(0.34, 0.30, 0.16, 0.9), func() -> void:
+		_buy_upgrade())
+	box.add_child(upgrade_btn)
+
 	# Isolation switches: turn one heavy pass off at a time while the frame
 	# counter top-right shows the result, so the phone tells us what costs.
 	var iso_grid := GridContainer.new()
@@ -878,6 +939,43 @@ func _build_pause_menu() -> void:
 	Quality.tier_changed.connect(func(_t: int) -> void: _refresh_settings_buttons())
 	Quality.fps_lock_changed.connect(func(_f: int) -> void: _refresh_settings_buttons())
 	_refresh_settings_buttons()
+
+## Sound on/off for phones in silent rooms: five steps, remembered for the run.
+## Souls have something to buy now: 200 of them turn into +10 max HP.
+func _buy_upgrade() -> void:
+	if souls < 200:
+		_toast_line("لست بحاجة إلى 200 روح")
+		return
+	souls -= 200
+	upgrades += 1
+	player.max_hp += 10.0
+	player.hp = minf(player.hp + 10.0, player.max_hp)
+	refresh_souls()
+	_refresh_settings_buttons()
+	_toast_line("ترقية: الصحة القصوى %d" % int(player.max_hp))
+
+
+func _cycle_volume() -> void:
+	var steps := [0.0, 0.35, 0.6, 0.8, 1.0]
+	var i := 0
+	if audio != null:
+		for k in steps.size():
+			if absf(float(steps[k]) - audio.volume) < 0.05:
+				i = k
+				break
+	var next: float = steps[(i + 1) % steps.size()]
+	if audio != null:
+		audio.volume = next
+	_refresh_settings_buttons()
+
+
+func _toast_line(text: String) -> void:
+	if quests != null and quests.get("toast") != null:
+		var t: Label = quests.toast
+		t.text = text
+		t.visible = true
+		quests._toast_t = 2.5
+
 
 ## One switch per suspect: fog, glow, shadows and the enemies themselves.
 func _toggle_iso(key: String) -> void:
@@ -911,6 +1009,10 @@ func _refresh_settings_buttons() -> void:
 		quality_btn.text = "الجودة: %s" % Quality.TIER_NAMES[Quality.tier]
 	if fps_btn != null:
 		fps_btn.text = "الإطارات: %s" % ("تلقائي" if Quality.fps_lock == 0 else "%d FPS" % Quality.fps_lock)
+	if volume_btn != null:
+		volume_btn.text = "الصوت: %d%%" % int(round((audio.volume if audio != null else 0.8) * 100.0))
+	if upgrade_btn != null:
+		upgrade_btn.text = "ترقية +10 صحة — 200 روح" if souls >= 200 else "ترقية +10 صحة — تحتاج 200 روح (%d)" % souls
 	if fog_btn != null:
 		fog_btn.text = "ضباب: %s" % ("مفعل" if iso_fog else "مغلق")
 	if glow_btn != null:
@@ -925,6 +1027,7 @@ func _menu_button(text: String, color: Color, action: Callable) -> Button:
 	b.text = text
 	b.add_theme_font_override("font", ui_font)
 	b.add_theme_font_size_override("font_size", 26)
+	b.custom_minimum_size = Vector2(0, 54)
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = color
 	sb.set_corner_radius_all(14)
@@ -970,6 +1073,7 @@ var hud_dynamic: CanvasLayer
 
 func _process(delta: float) -> void:
 	_flush_hits()
+	_check_city_entry()
 	_update_dynamic_resolution(delta)
 	_cull_timer += delta
 	if _cull_timer >= 0.5:
