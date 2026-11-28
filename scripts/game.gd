@@ -8,6 +8,7 @@ const BonfireScript := preload("res://scripts/bonfire.gd")
 const PlayerScript := preload("res://scripts/player.gd")
 const WorldMapScript := preload("res://scripts/world_map.gd")
 const OpenWorldScript := preload("res://scripts/open_world.gd")
+const BiomeBuild := preload("res://scripts/biome_build.gd")
 const QuestScript := preload("res://scripts/quests.gd")
 
 const EnemyScene := preload("res://scenes/enemy.tscn")
@@ -16,7 +17,7 @@ const ProjectileScene := preload("res://scenes/projectile.tscn")
 const DebrisScene := preload("res://scenes/debris.tscn")
 
 ## Exponential fog density: ~5% of the scene is still visible at 3 / density metres.
-const FOG_DENSITY := 0.155
+const FOG_DENSITY := 0.07
 
 var souls: int = 0
 var world_info: Dictionary = {}
@@ -159,7 +160,7 @@ func _build_pooling() -> void:
 	enemy_pool = ClassDB.instantiate("NodePool")
 	enemy_pool.name = "EnemyPool"
 	add_child(enemy_pool)
-	enemy_pool.configure(EnemyScene, enemy_spots().size())
+	enemy_pool.configure(EnemyScene, enemy_spots().size() + 40)
 
 	probe_grid = ClassDB.instantiate("LightProbeGrid")
 	probe_grid.name = "LightProbes"
@@ -365,8 +366,12 @@ func _build_environment() -> void:
 	sky_mat.ground_horizon_color = Color(0.045, 0.038, 0.042)
 	sky.sky_material = sky_mat
 	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.13
+	# A flat colour, not the sky: the sky is almost black, so sampling it for
+	# ambient left every wall and house at 0. This keeps the dark mood but makes
+	# the town and the maze readable.
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.42, 0.46, 0.62)
+	env.ambient_light_energy = 0.62
 	env.fog_enabled = true
 	# Thick fog on purpose: everything past ~18 m fades into the fog colour and
 	# the sky is fogged too, so the far distance reads as a wall of mist.
@@ -391,7 +396,7 @@ func _build_environment() -> void:
 	var moon := DirectionalLight3D.new()
 	moon.rotation_degrees = Vector3(-42, 30, 0)
 	moon.light_color = Color(0.52, 0.63, 0.95)
-	moon.light_energy = 0.34
+	moon.light_energy = 0.85
 	moon.shadow_enabled = true
 	# one cascade instead of four, and no shadows past 20 m: the mobile way
 	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
@@ -495,6 +500,35 @@ func _spawn_enemies() -> void:
 		p.y = open_world.height_at(p.x, p.z) + 0.2
 		# the last two wild spawns are field bosses, the rest are normal game
 		_spawn_knight(p, WILD_SPECIES[i % WILD_SPECIES.size()], i >= WILD_SPOTS.size() - 2)
+	_spawn_biomes()
+
+## The training maze (skeletons, lich at the far end), the forest herd and the
+## town guard. Built once, deterministic, nothing per frame.
+func _spawn_biomes() -> void:
+	var maze_info: Dictionary = BiomeBuild.build_maze(self, 76.0, -32.0, 8, 8.0, 4.4, 14.0)
+	var maze_spots: Array = maze_info.get("spots", [])
+	for i in mini(10, maze_spots.size()):
+		var p: Vector3 = maze_spots[i * 5 % maze_spots.size()]
+		_spawn_knight(Vector3(p.x, 0.0, p.z), "skeleton" if i % 3 == 0 else "minion", i % 5 == 0)
+	var lich_pos: Vector3 = maze_info.get("lich", Vector3(120, 0, 0))
+	_spawn_knight(lich_pos, "lich", true)
+
+	# forest: the widest species mix, one of each of the wild set
+	var forest := [Vector3(160, 0, -34), Vector3(172, 0, 26), Vector3(186, 0, -12),
+		Vector3(198, 0, 34), Vector3(208, 0, -40), Vector3(218, 0, 8),
+		Vector3(228, 0, -22), Vector3(238, 0, 30)]
+	var forest_kinds := ["wolf", "boar", "bear", "tiger", "spider", "croc", "fox", "auroch"]
+	for i in forest.size():
+		var p: Vector3 = forest[i]
+		if open_world != null:
+			p.y = open_world.height_at(p.x, p.z) + 0.2
+		_spawn_knight(p, forest_kinds[i % forest_kinds.size()])
+
+	var town_info: Dictionary = BiomeBuild.build_city(self, 300.0, 0.0, 84.0)
+	for i in 4:
+		var a := TAU * float(i) / 4.0
+		_spawn_knight(Vector3(300.0 + cos(a) * 22.0, 0.0, sin(a) * 22.0), "skeleton")
+	_spawn_knight(Vector3(300.0, 0.0, -46.0), "cyclops", true)
 
 func _spawn_knight(pos: Vector3, kind := "", elite := false) -> void:
 	var e: Node3D = enemy_pool.acquire()

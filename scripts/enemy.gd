@@ -94,7 +94,7 @@ func _build_model() -> void:
 		var vis := Node3D.new()
 		vis.set_script(preload("res://scripts/monster_model.gd"))
 		model.add_child(vis)
-		vis.build_from(Bestiary.DIR + str(st["file"]), float(st["height"]))
+		vis.build_from(String(st.get("dir", Bestiary.DIR)) + str(st["file"]), float(st["height"]))
 		actor = vis
 		height = float(st["height"])
 		max_hp = float(st["hp"])
@@ -339,6 +339,9 @@ func on_pool_release() -> void:
 	if death_tween != null and death_tween.is_valid():
 		death_tween.kill()
 	state = "dead"
+	# A parked enemy still sits in the tree, so without this every lock-on and
+	# nearest-target scan could pick a hidden body waiting at its home spot.
+	remove_from_group("enemies")
 
 ## Called by the C++ NodePool when the enemy is reused.
 func on_pool_acquire() -> void:
