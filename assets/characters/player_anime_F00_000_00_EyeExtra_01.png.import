@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d0d6qgust3v4d"
-path="res://.godot/imported/player_anime_F00_000_00_EyeExtra_01.png-a7fd41c2e5b887cdc17e3385d37f4614.ctex"
+path.s3tc="res://.godot/imported/player_anime_F00_000_00_EyeExtra_01.png-a7fd41c2e5b887cdc17e3385d37f4614.s3tc.ctex"
+path.etc2="res://.godot/imported/player_anime_F00_000_00_EyeExtra_01.png-a7fd41c2e5b887cdc17e3385d37f4614.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "422fa6358619676b832976e38ff8d92f"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/player_anime_F00_000_00_EyeExtra_01.png"
-dest_files=["res://.godot/imported/player_anime_F00_000_00_EyeExtra_01.png-a7fd41c2e5b887cdc17e3385d37f4614.ctex"]
+dest_files=["res://.godot/imported/player_anime_F00_000_00_EyeExtra_01.png-a7fd41c2e5b887cdc17e3385d37f4614.s3tc.ctex", "res://.godot/imported/player_anime_F00_000_00_EyeExtra_01.png-a7fd41c2e5b887cdc17e3385d37f4614.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/hdr_compression=1

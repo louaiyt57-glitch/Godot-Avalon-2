@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://rh6idus08q4m"
-path="res://.godot/imported/player_anime_Matcap_RimHair.png-8cacccd96f11de0db73953e5ef9d50b7.ctex"
+path.s3tc="res://.godot/imported/player_anime_Matcap_RimHair.png-8cacccd96f11de0db73953e5ef9d50b7.s3tc.ctex"
+path.etc2="res://.godot/imported/player_anime_Matcap_RimHair.png-8cacccd96f11de0db73953e5ef9d50b7.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "efa80dd546045ee3dccf34ca10bbcbf1"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/player_anime_Matcap_RimHair.png"
-dest_files=["res://.godot/imported/player_anime_Matcap_RimHair.png-8cacccd96f11de0db73953e5ef9d50b7.ctex"]
+dest_files=["res://.godot/imported/player_anime_Matcap_RimHair.png-8cacccd96f11de0db73953e5ef9d50b7.s3tc.ctex", "res://.godot/imported/player_anime_Matcap_RimHair.png-8cacccd96f11de0db73953e5ef9d50b7.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/hdr_compression=1

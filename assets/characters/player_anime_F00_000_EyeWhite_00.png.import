@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dvjuir8nhh7p3"
-path="res://.godot/imported/player_anime_F00_000_EyeWhite_00.png-0cfc5de44f2a9e42ded05e80150b2ebe.ctex"
+path.s3tc="res://.godot/imported/player_anime_F00_000_EyeWhite_00.png-0cfc5de44f2a9e42ded05e80150b2ebe.s3tc.ctex"
+path.etc2="res://.godot/imported/player_anime_F00_000_EyeWhite_00.png-0cfc5de44f2a9e42ded05e80150b2ebe.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "0ddb90e341854f6d88883be2e64b4ca5"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/player_anime_F00_000_EyeWhite_00.png"
-dest_files=["res://.godot/imported/player_anime_F00_000_EyeWhite_00.png-0cfc5de44f2a9e42ded05e80150b2ebe.ctex"]
+dest_files=["res://.godot/imported/player_anime_F00_000_EyeWhite_00.png-0cfc5de44f2a9e42ded05e80150b2ebe.s3tc.ctex", "res://.godot/imported/player_anime_F00_000_EyeWhite_00.png-0cfc5de44f2a9e42ded05e80150b2ebe.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/hdr_compression=1

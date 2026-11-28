@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cjrt0vr2x6xi3"
-path="res://.godot/imported/banner_shield_red_dungeon_texture.png-59ed6a2f29df9266b33ccfd9c322a077.ctex"
+path.s3tc="res://.godot/imported/banner_shield_red_dungeon_texture.png-59ed6a2f29df9266b33ccfd9c322a077.s3tc.ctex"
+path.etc2="res://.godot/imported/banner_shield_red_dungeon_texture.png-59ed6a2f29df9266b33ccfd9c322a077.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "9a714bc33f4314ea4520009f20b048a8"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/kaykit/banner_shield_red_dungeon_texture.png"
-dest_files=["res://.godot/imported/banner_shield_red_dungeon_texture.png-59ed6a2f29df9266b33ccfd9c322a077.ctex"]
+dest_files=["res://.godot/imported/banner_shield_red_dungeon_texture.png-59ed6a2f29df9266b33ccfd9c322a077.s3tc.ctex", "res://.godot/imported/banner_shield_red_dungeon_texture.png-59ed6a2f29df9266b33ccfd9c322a077.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/hdr_compression=1

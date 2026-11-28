@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cftnh7r4wl7h4"
-path="res://.godot/imported/player_anime_F00_000_HairBack_00.png-975f170a381e9068a94da4fb5e336c9d.ctex"
+path.s3tc="res://.godot/imported/player_anime_F00_000_HairBack_00.png-975f170a381e9068a94da4fb5e336c9d.s3tc.ctex"
+path.etc2="res://.godot/imported/player_anime_F00_000_HairBack_00.png-975f170a381e9068a94da4fb5e336c9d.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "6a66ee1a9f251f74e172994dd6d01f50"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/player_anime_F00_000_HairBack_00.png"
-dest_files=["res://.godot/imported/player_anime_F00_000_HairBack_00.png-975f170a381e9068a94da4fb5e336c9d.ctex"]
+dest_files=["res://.godot/imported/player_anime_F00_000_HairBack_00.png-975f170a381e9068a94da4fb5e336c9d.s3tc.ctex", "res://.godot/imported/player_anime_F00_000_HairBack_00.png-975f170a381e9068a94da4fb5e336c9d.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/hdr_compression=1

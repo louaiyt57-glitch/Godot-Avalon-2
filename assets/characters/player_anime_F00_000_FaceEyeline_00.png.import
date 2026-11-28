@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://fdyxjuj6t1bp"
-path="res://.godot/imported/player_anime_F00_000_FaceEyeline_00.png-d5b34a890490176dd42d32697d6d4e7b.ctex"
+path.s3tc="res://.godot/imported/player_anime_F00_000_FaceEyeline_00.png-d5b34a890490176dd42d32697d6d4e7b.s3tc.ctex"
+path.etc2="res://.godot/imported/player_anime_F00_000_FaceEyeline_00.png-d5b34a890490176dd42d32697d6d4e7b.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "4aa343edbab298dc528d6b242de5781d"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/player_anime_F00_000_FaceEyeline_00.png"
-dest_files=["res://.godot/imported/player_anime_F00_000_FaceEyeline_00.png-d5b34a890490176dd42d32697d6d4e7b.ctex"]
+dest_files=["res://.godot/imported/player_anime_F00_000_FaceEyeline_00.png-d5b34a890490176dd42d32697d6d4e7b.s3tc.ctex", "res://.godot/imported/player_anime_F00_000_FaceEyeline_00.png-d5b34a890490176dd42d32697d6d4e7b.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/hdr_compression=1

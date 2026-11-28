@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://fsi2uolexubw"
-path="res://.godot/imported/player_anime_F00_000_Hair_00_02.png-0b083a2b5d54d353f670c54c646c756c.ctex"
+path.s3tc="res://.godot/imported/player_anime_F00_000_Hair_00_02.png-0b083a2b5d54d353f670c54c646c756c.s3tc.ctex"
+path.etc2="res://.godot/imported/player_anime_F00_000_Hair_00_02.png-0b083a2b5d54d353f670c54c646c756c.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "7154b598390a6513f184b727cd51b28a"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/player_anime_F00_000_Hair_00_02.png"
-dest_files=["res://.godot/imported/player_anime_F00_000_Hair_00_02.png-0b083a2b5d54d353f670c54c646c756c.ctex"]
+dest_files=["res://.godot/imported/player_anime_F00_000_Hair_00_02.png-0b083a2b5d54d353f670c54c646c756c.s3tc.ctex", "res://.godot/imported/player_anime_F00_000_Hair_00_02.png-0b083a2b5d54d353f670c54c646c756c.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/hdr_compression=1

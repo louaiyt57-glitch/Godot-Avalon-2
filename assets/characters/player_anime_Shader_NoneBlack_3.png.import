@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ssfbn4qm31py"
-path="res://.godot/imported/player_anime_Shader_NoneBlack_3.png-7ddea77407fceef754be622f83253567.ctex"
+path.s3tc="res://.godot/imported/player_anime_Shader_NoneBlack_3.png-7ddea77407fceef754be622f83253567.s3tc.ctex"
+path.etc2="res://.godot/imported/player_anime_Shader_NoneBlack_3.png-7ddea77407fceef754be622f83253567.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "aef0c7729e1bf1bdcd8228864f7f0968"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/player_anime_Shader_NoneBlack_3.png"
-dest_files=["res://.godot/imported/player_anime_Shader_NoneBlack_3.png-7ddea77407fceef754be622f83253567.ctex"]
+dest_files=["res://.godot/imported/player_anime_Shader_NoneBlack_3.png-7ddea77407fceef754be622f83253567.s3tc.ctex", "res://.godot/imported/player_anime_Shader_NoneBlack_3.png-7ddea77407fceef754be622f83253567.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/hdr_compression=1

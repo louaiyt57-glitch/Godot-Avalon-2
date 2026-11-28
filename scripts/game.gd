@@ -26,6 +26,8 @@ var hit_ledger: Node
 var world: Node3D
 var fog: Node3D
 var moon_light: DirectionalLight3D
+var world_env: Environment
+var pause_box: VBoxContainer
 var probe_grid: Node
 var probe_light: OmniLight3D
 var _dyn_scale := 1.0
@@ -45,6 +47,17 @@ var souls_label: Label
 var weapon_label: Label
 var quality_btn: Button
 var fps_btn: Button
+var fog_btn: Button
+var glow_btn: Button
+var shadow_btn: Button
+var enemy_btn: Button
+var fps_label: Label
+## Isolation switches for finding a frame-rate killer on the phone: each one
+## turns a single expensive pass off so the player can watch the FPS counter.
+var iso_fog := true
+var iso_glow := true
+var iso_shadow := true
+var iso_enemy := true
 var boss_bar_bg: ColorRect
 var boss_bar_fill: ColorRect
 var boss_bar_title: Label
@@ -170,7 +183,7 @@ func _show_restart(bloodstain := false) -> void:
 		return
 	pause_panel.visible = true
 	get_tree().paused = true
-	var box: VBoxContainer = pause_panel.get_child(0)
+	var box: VBoxContainer = pause_box
 	var has_return := false
 	for c in box.get_children():
 		if c.has_meta("resume"):
@@ -204,7 +217,7 @@ func _respawn() -> void:
 	overlay.visible = false
 	game_over = false
 	pause_panel.visible = false
-	var box: VBoxContainer = pause_panel.get_child(0)
+	var box: VBoxContainer = pause_box
 	for c in box.get_children():
 		if c.has_meta("resume"):
 			c.visible = true
@@ -302,11 +315,15 @@ func _build_environment() -> void:
 	env.ambient_light_energy = 0.8
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.22, 0.20, 0.26)
-	env.fog_density = 0.012
+	# Lighter fog and glow: both are full-screen passes on a phone.
+	env.fog_density = 0.006
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = true
-	env.glow_intensity = 0.6
+	env.glow_intensity = 0.3
+	env.glow_hdr_threshold = 1.1
+	env.glow_bloom = 0.0
 	we.environment = env
+	world_env = env
 	add_child(we)
 
 	var moon := DirectionalLight3D.new()
@@ -530,6 +547,18 @@ func _build_ui() -> void:
 	weapon_label.add_theme_color_override("font_color", Color(0.75, 0.72, 0.65))
 	ui.add_child(weapon_label)
 
+	# Frame counter, top-right: the number that tells whether a switch helped.
+	fps_label = Label.new()
+	fps_label.anchor_left = 1.0
+	fps_label.anchor_right = 1.0
+	fps_label.offset_left = -150
+	fps_label.offset_top = 92
+	fps_label.offset_right = -20
+	fps_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	fps_label.add_theme_font_size_override("font_size", 18)
+	fps_label.add_theme_color_override("font_color", Color(0.85, 0.9, 0.75))
+	ui.add_child(fps_label)
+
 	boss_bar_bg = ColorRect.new()
 	boss_bar_bg.color = Color(0, 0, 0, 0.55)
 	boss_bar_bg.anchor_left = 0.2
@@ -614,18 +643,20 @@ func _build_pause_menu() -> void:
 	layer.add_child(dim)
 	pause_panel = dim
 
+	var scroll := ScrollContainer.new()
+	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
+	scroll.offset_left = 14
+	scroll.offset_top = 10
+	scroll.offset_right = -14
+	scroll.offset_bottom = -10
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	dim.add_child(scroll)
+
 	var box := VBoxContainer.new()
-	box.set_anchors_preset(Control.PRESET_CENTER)
-	box.anchor_left = 0.5
-	box.anchor_right = 0.5
-	box.anchor_top = 0.5
-	box.anchor_bottom = 0.5
-	box.offset_left = -220
-	box.offset_right = 220
-	box.offset_top = -180
-	box.offset_bottom = 180
-	box.add_theme_constant_override("separation", 18)
-	dim.add_child(box)
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_theme_constant_override("separation", 10)
+	scroll.add_child(box)
+	pause_box = box
 
 	var title := Label.new()
 	title.text = "إيقاف مؤقت"
@@ -662,15 +693,67 @@ func _build_pause_menu() -> void:
 	fps_btn = _menu_button("", Color(0.22, 0.26, 0.34, 0.9), func() -> void:
 		Quality.cycle_fps_lock())
 	box.add_child(fps_btn)
+
+	# Isolation switches: turn one heavy pass off at a time while the frame
+	# counter top-right shows the result, so the phone tells us what costs.
+	var iso_grid := GridContainer.new()
+	iso_grid.columns = 2
+	iso_grid.add_theme_constant_override("h_separation", 10)
+	iso_grid.add_theme_constant_override("v_separation", 10)
+	box.add_child(iso_grid)
+	fog_btn = _menu_button("", Color(0.2, 0.22, 0.3, 0.9), func() -> void: _toggle_iso("fog"))
+	glow_btn = _menu_button("", Color(0.2, 0.22, 0.3, 0.9), func() -> void: _toggle_iso("glow"))
+	shadow_btn = _menu_button("", Color(0.2, 0.22, 0.3, 0.9), func() -> void: _toggle_iso("shadow"))
+	enemy_btn = _menu_button("", Color(0.2, 0.22, 0.3, 0.9), func() -> void: _toggle_iso("enemy"))
+	for b: Button in [fog_btn, glow_btn, shadow_btn, enemy_btn]:
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_theme_font_size_override("font_size", 20)
+		iso_grid.add_child(b)
+
 	Quality.tier_changed.connect(func(_t: int) -> void: _refresh_settings_buttons())
 	Quality.fps_lock_changed.connect(func(_f: int) -> void: _refresh_settings_buttons())
 	_refresh_settings_buttons()
+
+## One switch per suspect: fog, glow, shadows and the enemies themselves.
+func _toggle_iso(key: String) -> void:
+	match key:
+		"fog":
+			iso_fog = not iso_fog
+			if world_env != null:
+				world_env.fog_enabled = iso_fog
+		"glow":
+			iso_glow = not iso_glow
+			if world_env != null:
+				world_env.glow_enabled = iso_glow
+		"shadow":
+			iso_shadow = not iso_shadow
+			if moon_light != null:
+				moon_light.shadow_enabled = iso_shadow
+		"enemy":
+			iso_enemy = not iso_enemy
+			_apply_enemy_iso()
+	_refresh_settings_buttons()
+
+func _apply_enemy_iso() -> void:
+	for n in get_tree().get_nodes_in_group("enemies"):
+		if not is_instance_valid(n):
+			continue
+		n.visible = iso_enemy
+		n.process_mode = Node.PROCESS_MODE_INHERIT if iso_enemy else Node.PROCESS_MODE_DISABLED
 
 func _refresh_settings_buttons() -> void:
 	if quality_btn != null:
 		quality_btn.text = "الجودة: %s" % Quality.TIER_NAMES[Quality.tier]
 	if fps_btn != null:
 		fps_btn.text = "الإطارات: %s" % ("تلقائي" if Quality.fps_lock == 0 else "%d FPS" % Quality.fps_lock)
+	if fog_btn != null:
+		fog_btn.text = "ضباب: %s" % ("مفعل" if iso_fog else "مغلق")
+	if glow_btn != null:
+		glow_btn.text = "توهج: %s" % ("مفعل" if iso_glow else "مغلق")
+	if shadow_btn != null:
+		shadow_btn.text = "ظلال: %s" % ("مفعل" if iso_shadow else "مغلق")
+	if enemy_btn != null:
+		enemy_btn.text = "أعداء: %s" % ("مفعل" if iso_enemy else "مغلق")
 
 func _menu_button(text: String, color: Color, action: Callable) -> Button:
 	var b := Button.new()
@@ -714,6 +797,7 @@ func _bar(ui: CanvasLayer, dyn: CanvasLayer, pos: Vector2, sz: Vector2, fill_col
 	return fill
 
 var flash_t := 0.0
+var _fps_timer := 0.0
 var _hud_cache := {}
 var _cull_timer := 0.0
 var hud_static: CanvasLayer
@@ -736,6 +820,15 @@ func _process(delta: float) -> void:
 ## actually moved, so an idle frame costs a handful of float compares and no
 ## Control redraw at all.
 func _update_hud(delta: float) -> void:
+	# Frame counter twice a second: reading it costs nothing, but the label is
+	# rewritten only when the whole number changes.
+	_fps_timer += delta
+	if _fps_timer >= 0.5:
+		_fps_timer = 0.0
+		var fps_now := Engine.get_frames_per_second()
+		if fps_now != int(_hud_cache.get("fps", -1)):
+			_hud_cache["fps"] = fps_now
+			fps_label.text = "%d FPS" % fps_now
 	var hp_ratio: float = clampf(player.hp / player.max_hp, 0.0, 1.0)
 	var st_ratio: float = clampf(player.stamina / player.max_stamina, 0.0, 1.0)
 	var mp_ratio: float = clampf(player.mana / player.max_mana, 0.0, 1.0)

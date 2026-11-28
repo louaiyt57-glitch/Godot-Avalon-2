@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bfo4amhqeujtx"
-path="res://.godot/imported/player_anime_F00_001_Accessory_01.png-3ea2b38defc09e5830944baf1a7c3d26.ctex"
+path.s3tc="res://.godot/imported/player_anime_F00_001_Accessory_01.png-3ea2b38defc09e5830944baf1a7c3d26.s3tc.ctex"
+path.etc2="res://.godot/imported/player_anime_F00_001_Accessory_01.png-3ea2b38defc09e5830944baf1a7c3d26.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "59328e8043d05fa96e764d127e65a09c"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/player_anime_F00_001_Accessory_01.png"
-dest_files=["res://.godot/imported/player_anime_F00_001_Accessory_01.png-3ea2b38defc09e5830944baf1a7c3d26.ctex"]
+dest_files=["res://.godot/imported/player_anime_F00_001_Accessory_01.png-3ea2b38defc09e5830944baf1a7c3d26.s3tc.ctex", "res://.godot/imported/player_anime_F00_001_Accessory_01.png-3ea2b38defc09e5830944baf1a7c3d26.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/hdr_compression=1

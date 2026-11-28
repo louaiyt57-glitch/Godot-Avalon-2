@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c42x3y8vkx267"
-path="res://.godot/imported/player_anime_Matcap_Rim.png-af4e3983fb7e4d33d8122c554301fd43.ctex"
+path.s3tc="res://.godot/imported/player_anime_Matcap_Rim.png-af4e3983fb7e4d33d8122c554301fd43.s3tc.ctex"
+path.etc2="res://.godot/imported/player_anime_Matcap_Rim.png-af4e3983fb7e4d33d8122c554301fd43.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "41db5587478ae98f33a1a2aae26d3d9f"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/player_anime_Matcap_Rim.png"
-dest_files=["res://.godot/imported/player_anime_Matcap_Rim.png-af4e3983fb7e4d33d8122c554301fd43.ctex"]
+dest_files=["res://.godot/imported/player_anime_Matcap_Rim.png-af4e3983fb7e4d33d8122c554301fd43.s3tc.ctex", "res://.godot/imported/player_anime_Matcap_Rim.png-af4e3983fb7e4d33d8122c554301fd43.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/hdr_compression=1

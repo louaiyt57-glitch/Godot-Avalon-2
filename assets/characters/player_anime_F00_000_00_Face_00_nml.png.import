@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b7w3mc4tu7qm6"
-path="res://.godot/imported/player_anime_F00_000_00_Face_00_nml.png-5055731c9a0d2a7402aff377681a7d1d.ctex"
+path.s3tc="res://.godot/imported/player_anime_F00_000_00_Face_00_nml.png-5055731c9a0d2a7402aff377681a7d1d.s3tc.ctex"
+path.etc2="res://.godot/imported/player_anime_F00_000_00_Face_00_nml.png-5055731c9a0d2a7402aff377681a7d1d.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "8102e4c4722fdb17cbc556e4a71ba8b8"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/player_anime_F00_000_00_Face_00_nml.png"
-dest_files=["res://.godot/imported/player_anime_F00_000_00_Face_00_nml.png-5055731c9a0d2a7402aff377681a7d1d.ctex"]
+dest_files=["res://.godot/imported/player_anime_F00_000_00_Face_00_nml.png-5055731c9a0d2a7402aff377681a7d1d.s3tc.ctex", "res://.godot/imported/player_anime_F00_000_00_Face_00_nml.png-5055731c9a0d2a7402aff377681a7d1d.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/hdr_compression=1

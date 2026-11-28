@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://crexw7svx5a4f"
-path="res://.godot/imported/player_anime_F00_001_Shoes_01.png-24c45376f7c0453d6d5e1066961512c8.ctex"
+path.s3tc="res://.godot/imported/player_anime_F00_001_Shoes_01.png-24c45376f7c0453d6d5e1066961512c8.s3tc.ctex"
+path.etc2="res://.godot/imported/player_anime_F00_001_Shoes_01.png-24c45376f7c0453d6d5e1066961512c8.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "eb9d30824575b5149e22b998a6c251f6"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/player_anime_F00_001_Shoes_01.png"
-dest_files=["res://.godot/imported/player_anime_F00_001_Shoes_01.png-24c45376f7c0453d6d5e1066961512c8.ctex"]
+dest_files=["res://.godot/imported/player_anime_F00_001_Shoes_01.png-24c45376f7c0453d6d5e1066961512c8.s3tc.ctex", "res://.godot/imported/player_anime_F00_001_Shoes_01.png-24c45376f7c0453d6d5e1066961512c8.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/hdr_compression=1

@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dop64j01uktht"
-path="res://.godot/imported/player_anime_F00_000_EyeIris_00.png-ba2311fa5fe2bc77f078d0dab82ee0ab.ctex"
+path.s3tc="res://.godot/imported/player_anime_F00_000_EyeIris_00.png-ba2311fa5fe2bc77f078d0dab82ee0ab.s3tc.ctex"
+path.etc2="res://.godot/imported/player_anime_F00_000_EyeIris_00.png-ba2311fa5fe2bc77f078d0dab82ee0ab.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "a57d85effba8235f461574f3f12fc194"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/player_anime_F00_000_EyeIris_00.png"
-dest_files=["res://.godot/imported/player_anime_F00_000_EyeIris_00.png-ba2311fa5fe2bc77f078d0dab82ee0ab.ctex"]
+dest_files=["res://.godot/imported/player_anime_F00_000_EyeIris_00.png-ba2311fa5fe2bc77f078d0dab82ee0ab.s3tc.ctex", "res://.godot/imported/player_anime_F00_000_EyeIris_00.png-ba2311fa5fe2bc77f078d0dab82ee0ab.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/hdr_compression=1
