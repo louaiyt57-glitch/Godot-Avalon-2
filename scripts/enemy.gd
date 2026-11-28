@@ -12,6 +12,7 @@ const SIGHT_RANGE := 20.0
 const Bestiary := preload("res://scripts/bestiary.gd")
 
 var species := ""
+var elite := false
 var height := 1.7
 var chase_speed := CHASE_SPEED
 var shape_node: CollisionShape3D
@@ -75,6 +76,15 @@ func set_species(kind: String) -> void:
 	if is_inside_tree() and model != null:
 		_build_model()
 
+## Field boss variant: bigger, tougher, hits harder. Forces a rebuild because a
+## pooled body may already wear the same creature at normal strength.
+func set_elite(value: bool) -> void:
+	if value == elite:
+		return
+	elite = value
+	if is_inside_tree() and model != null:
+		_build_model()
+
 func _build_model() -> void:
 	for c in model.get_children():
 		c.queue_free()
@@ -91,6 +101,15 @@ func _build_model() -> void:
 		hp = max_hp
 		damage = float(st["dmg"])
 		chase_speed = float(st["speed"])
+		soul_value = int(round(float(st["hp"]) * 0.45))
+		if elite:
+			# Souls-style field boss: the same creature, much meaner.
+			max_hp *= 3.2
+			damage *= 1.75
+			chase_speed *= 1.18
+			height *= 1.22
+			soul_value = int(round(float(soul_value) * 4.0))
+		hp = max_hp
 		var c2 := CapsuleShape3D.new()
 		c2.radius = clampf(height * 0.28, 0.3, 1.6)
 		c2.height = maxf(0.8, height)

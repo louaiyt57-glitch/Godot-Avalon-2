@@ -132,6 +132,17 @@ func _ready() -> void:
 	camera.position = Vector3(0, 0.6, 3.6)
 	cam_pivot.add_child(camera)
 	camera.current = true
+	# A faint lantern on the player: the world is pitch dark now, and this is
+	# what keeps the ground and any creature you walk up to readable.
+	var lantern := OmniLight3D.new()
+	lantern.name = "Lantern"
+	lantern.light_color = Color(1.0, 0.78, 0.5)
+	lantern.light_energy = 0.95
+	lantern.omni_range = 8.5
+	lantern.omni_attenuation = 1.4
+	lantern.shadow_enabled = false
+	lantern.position = Vector3(0, 0.4, 0.6)
+	add_child(lantern)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 	# Native C++ controller: movement, gravity, camera rig.

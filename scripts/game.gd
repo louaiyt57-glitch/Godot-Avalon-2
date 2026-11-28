@@ -16,7 +16,7 @@ const ProjectileScene := preload("res://scenes/projectile.tscn")
 const DebrisScene := preload("res://scenes/debris.tscn")
 
 ## Exponential fog density: ~5% of the scene is still visible at 3 / density metres.
-const FOG_DENSITY := 0.12
+const FOG_DENSITY := 0.155
 
 var souls: int = 0
 var world_info: Dictionary = {}
@@ -113,8 +113,37 @@ func _ready() -> void:
 	_spawn_boss()
 	_spawn_treasure()
 	_build_ui()
+	_build_vignette()
 	if Quality != null and player != null and player.camera != null:
 		Quality.bind(moon_light, player.camera, fog)
+
+## Dark borders: one static texture over the whole screen, no per-frame cost and
+## it ignores touch so it never swallows a tap meant for the controls.
+func _build_vignette() -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "VignetteLayer"
+	layer.layer = 2
+	add_child(layer)
+	var grad := Gradient.new()
+	grad.set_color(0, Color(0, 0, 0, 0.0))
+	grad.set_color(1, Color(0.0, 0.0, 0.01, 0.82))
+	grad.add_point(0.55, Color(0, 0, 0, 0.0))
+	var tex := GradientTexture2D.new()
+	tex.gradient = grad
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(1.05, 1.05)
+	tex.width = 128
+	tex.height = 128
+	var rect := TextureRect.new()
+	rect.name = "Vignette"
+	rect.texture = tex
+	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rect.stretch_mode = TextureRect.STRETCH_SCALE
+	rect.anchor_right = 1.0
+	rect.anchor_bottom = 1.0
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(rect)
 
 ## C++ side of memory management: pooling, batched freeing, struct hit ledger.
 func _build_pooling() -> void:
@@ -330,26 +359,30 @@ func _build_environment() -> void:
 	env.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
 	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.05, 0.06, 0.12)
-	sky_mat.sky_horizon_color = Color(0.22, 0.16, 0.14)
-	sky_mat.ground_bottom_color = Color(0.03, 0.03, 0.05)
-	sky_mat.ground_horizon_color = Color(0.15, 0.11, 0.10)
+	sky_mat.sky_top_color = Color(0.012, 0.014, 0.028)
+	sky_mat.sky_horizon_color = Color(0.055, 0.048, 0.058)
+	sky_mat.ground_bottom_color = Color(0.010, 0.010, 0.016)
+	sky_mat.ground_horizon_color = Color(0.045, 0.038, 0.042)
 	sky.sky_material = sky_mat
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.8
+	env.ambient_light_energy = 0.13
 	env.fog_enabled = true
-	# Thick fog on purpose: everything past ~25 m fades into the fog colour and
+	# Thick fog on purpose: everything past ~18 m fades into the fog colour and
 	# the sky is fogged too, so the far distance reads as a wall of mist.
-	env.fog_light_color = Color(0.10, 0.10, 0.14)
+	env.fog_light_color = Color(0.045, 0.050, 0.065)
 	env.fog_density = FOG_DENSITY
 	env.fog_sky_affect = 1.0
 	env.fog_aerial_perspective = 0.0
 	# (glow stays light: it is a full-screen pass on a phone)
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 0.88
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 0.68
+	env.adjustment_contrast = 1.16
 	env.glow_enabled = true
-	env.glow_intensity = 0.3
-	env.glow_hdr_threshold = 1.1
+	env.glow_intensity = 0.24
+	env.glow_hdr_threshold = 1.35
 	env.glow_bloom = 0.0
 	we.environment = env
 	world_env = env
@@ -357,8 +390,8 @@ func _build_environment() -> void:
 
 	var moon := DirectionalLight3D.new()
 	moon.rotation_degrees = Vector3(-42, 30, 0)
-	moon.light_color = Color(0.7, 0.75, 1.0)
-	moon.light_energy = 0.9
+	moon.light_color = Color(0.52, 0.63, 0.95)
+	moon.light_energy = 0.34
 	moon.shadow_enabled = true
 	# one cascade instead of four, and no shadows past 20 m: the mobile way
 	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
@@ -460,12 +493,15 @@ func _spawn_enemies() -> void:
 			break
 		var p: Vector3 = WILD_SPOTS[i]
 		p.y = open_world.height_at(p.x, p.z) + 0.2
-		_spawn_knight(p, WILD_SPECIES[i % WILD_SPECIES.size()])
+		# the last two wild spawns are field bosses, the rest are normal game
+		_spawn_knight(p, WILD_SPECIES[i % WILD_SPECIES.size()], i >= WILD_SPOTS.size() - 2)
 
-func _spawn_knight(pos: Vector3, kind := "") -> void:
+func _spawn_knight(pos: Vector3, kind := "", elite := false) -> void:
 	var e: Node3D = enemy_pool.acquire()
 	if e == null:
 		return
+	if e.has_method("set_elite"):
+		e.call("set_elite", elite)
 	if kind != "":
 		e.set_species(kind)
 	pos += Vector3(0, 0.5, 0)
@@ -574,7 +610,7 @@ func _build_ui() -> void:
 	dyn.add_child(focus_tag)
 
 	hp_text = Label.new()
-	hp_text.position = Vector2(30, 20)
+	hp_text.position = Vector2(376, 19)
 	hp_text.add_theme_font_size_override("font_size", 18)
 	ui.add_child(hp_text)
 
@@ -612,25 +648,35 @@ func _build_ui() -> void:
 	ui.add_child(fps_label)
 
 	boss_bar_bg = ColorRect.new()
-	boss_bar_bg.color = Color(0, 0, 0, 0.55)
-	boss_bar_bg.anchor_left = 0.2
-	boss_bar_bg.anchor_right = 0.8
-	boss_bar_bg.anchor_top = 0.88
-	boss_bar_bg.anchor_bottom = 0.905
-	boss_bar_bg.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	boss_bar_bg.position = Vector2(200, 620)
-	boss_bar_bg.size = Vector2(880, 18)
+	boss_bar_bg.name = "BossBarBg"
+	boss_bar_bg.color = Color(0, 0, 0, 0.62)
+	boss_bar_bg.anchor_left = 0.22
+	boss_bar_bg.anchor_right = 0.78
+	boss_bar_bg.anchor_top = 1.0
+	boss_bar_bg.anchor_bottom = 1.0
+	boss_bar_bg.offset_top = -110
+	boss_bar_bg.offset_bottom = -92
 	boss_bar_bg.visible = false
 	ui.add_child(boss_bar_bg)
 	boss_bar_fill = ColorRect.new()
 	boss_bar_fill.color = Color(0.7, 0.15, 0.1)
-	boss_bar_fill.position = Vector2(2, 2)
-	boss_bar_fill.size = Vector2(876, 14)
+	boss_bar_fill.set_anchors_preset(Control.PRESET_FULL_RECT)
+	boss_bar_fill.offset_left = 2
+	boss_bar_fill.offset_top = 2
+	boss_bar_fill.offset_right = -2
+	boss_bar_fill.offset_bottom = -2
 	boss_bar_bg.add_child(boss_bar_fill)
 	boss_bar_title = Label.new()
 	boss_bar_title.text = "MORGOTH, HERALD OF THE ASH"
-	boss_bar_title.position = Vector2(200, 592)
+	boss_bar_title.anchor_left = 0.22
+	boss_bar_title.anchor_right = 0.78
+	boss_bar_title.anchor_top = 1.0
+	boss_bar_title.anchor_bottom = 1.0
+	boss_bar_title.offset_top = -134
+	boss_bar_title.offset_bottom = -112
+	boss_bar_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	boss_bar_title.add_theme_font_size_override("font_size", 15)
+	boss_bar_title.add_theme_color_override("font_color", Color(0.95, 0.86, 0.72))
 	boss_bar_title.visible = false
 	ui.add_child(boss_bar_title)
 
@@ -925,6 +971,8 @@ func _update_target_bar() -> void:
 	var shown: String = String(t.get("species")).capitalize()
 	if shown == "":
 		shown = "ENEMY"
+	if bool(t.get("elite")):
+		shown = "ELITE " + shown
 	target_label.text = "%s  %d / %d" % [shown, int(t.get("hp")), int(t.get("max_hp"))]
 
 func _update_hud(delta: float) -> void:

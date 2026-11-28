@@ -6,9 +6,9 @@ signal defeated
 
 const GRAVITY := 22.0
 
-var max_hp := 600.0
+var max_hp := 950.0
 var hp := max_hp
-var poise := 90.0
+var poise := 120.0
 var phase := 1
 var state := "dormant"  # dormant, chase, windup, attack, recover, stagger, dead
 var state_time := 0.0
@@ -45,9 +45,18 @@ func _ready() -> void:
 	vis.build(Color(0.55, 0.22, 0.18), 2.1)
 	actor = vis
 	body_mat = StandardMaterial3D.new()
-	body_mat.albedo_color = Color(0.09, 0.07, 0.08)
+	body_mat.albedo_color = Color(0.30, 0.17, 0.15)
 	body_mat.roughness = 0.6
 	body_mat.metallic = 0.2
+	# A faint self-glow keeps the silhouette readable in the dark without
+	# turning him into a lamp; the wind-up flash overwrites it.
+	body_mat.emission_enabled = true
+	body_mat.emission = Color(0.20, 0.05, 0.03)
+	body_mat.emission_energy_multiplier = 0.7
+	# Without this the boss was a black silhouette in the new gloom (and the
+	# wind-up flash below had nothing to glow on).
+	for m in vis.find_children("*", "MeshInstance3D", true, false):
+		(m as MeshInstance3D).material_override = body_mat
 
 	var crown := MeshInstance3D.new()
 	var cm := BoxMesh.new()
@@ -64,8 +73,8 @@ func _ready() -> void:
 
 	var aura := OmniLight3D.new()
 	aura.light_color = Color(1.0, 0.35, 0.1)
-	aura.omni_range = 8.0
-	aura.light_energy = 1.2
+	aura.omni_range = 10.5
+	aura.light_energy = 2.0
 	aura.position.y = 2.5
 	add_child(aura)
 
@@ -135,10 +144,13 @@ func _physics_process(delta: float) -> void:
 				state = "chase"
 				engaged.emit()
 		"chase":
-			var speed := 3.0 + 0.8 * float(phase)
+			var speed := 3.3 + 1.15 * float(phase)
+			# Souls rule: drinking estus is a punish window, he closes in.
+			if player != null and player.get("state") == "drink":
+				speed *= 1.55
 			if dist < 3.6:
 				state = "windup"
-				state_time = 0.6 / (0.6 + 0.2 * float(phase - 1))
+				state_time = 0.55 / (0.7 + 0.15 * float(phase - 1))
 				attack_pattern = randi() % 3
 			else:
 				var d := to_p.normalized()
@@ -152,7 +164,9 @@ func _physics_process(delta: float) -> void:
 			body_mat.emission = Color(0.7, 0.12, 0.03)
 			body_mat.emission_energy_multiplier = 1.5 * (1.0 - state_time)
 			if state_time <= 0.0:
-				body_mat.emission_energy_multiplier = 0.0
+				# back to the standing glow, not fully off
+				body_mat.emission = Color(0.20, 0.05, 0.03)
+				body_mat.emission_energy_multiplier = 0.7
 				state = "attack"
 				state_time = 0.35
 				_do_attack()
@@ -165,7 +179,7 @@ func _physics_process(delta: float) -> void:
 					_fire_wave()
 				else:
 					state = "recover"
-					state_time = 0.8 / float(phase)
+					state_time = 0.5 / float(phase)
 		"recover":
 			state_time -= delta
 			if state_time <= 0.0:
@@ -182,8 +196,8 @@ func _physics_process(delta: float) -> void:
 func _do_attack() -> void:
 	if player == null or not is_instance_valid(player):
 		return
-	var dmg := 22.0 + 8.0 * float(phase - 1)
-	if global_position.distance_to(player.global_position) < 5.2:
+	var dmg := 30.0 + 13.0 * float(phase - 1)
+	if global_position.distance_to(player.global_position) < 5.6:
 		player.take_hit(dmg, global_position)
 	if attack_pattern == 0 and phase >= 2:
 		_fire_wave()
@@ -208,7 +222,7 @@ func _fire_wave() -> void:
 	tw.tween_callback(ring.queue_free)
 	if player != null and is_instance_valid(player):
 		if player.global_position.distance_to(global_position) < 9.0 and player.global_position.distance_to(global_position) > 1.5:
-			player.take_hit(18.0 + 6.0 * float(phase - 1), global_position)
+			player.take_hit(24.0 + 9.0 * float(phase - 1), global_position)
 
 func _update_anim() -> void:
 	if actor == null:
