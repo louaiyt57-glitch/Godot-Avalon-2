@@ -171,6 +171,12 @@ func _physics_process(delta: float) -> void:
 		return
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
+	# The open world only streams terrain near the player, so a far-away enemy
+	# stands on nothing and sinks for as long as nobody is close. Snap it back
+	# to its spawn point instead of letting it disappear under the map.
+	if global_position.y < home.y - 2.0:
+		global_position = home + Vector3.UP * 0.2
+		velocity = Vector3.ZERO
 	if player == null:
 		var players := get_tree().get_nodes_in_group("player")
 		if players.size() > 0:

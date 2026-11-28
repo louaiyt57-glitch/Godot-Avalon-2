@@ -62,7 +62,18 @@ func _ready() -> void:
 	var cm := BoxMesh.new()
 	cm.size = Vector3(1.4, 0.35, 1.4)
 	crown.mesh = cm
-	crown.position.y = 3.7
+	# Sit on the actual head. The KayKit body is skinned, so its mesh AABB says
+	# nothing about size; the head bone does. A fixed height left the crown
+	# floating at his waist.
+	var top := 3.7
+	for s in vis.find_children("*", "Skeleton3D", true, false):
+		var sk := s as Skeleton3D
+		for i in sk.get_bone_count():
+			if sk.get_bone_name(i).to_lower() == "head":
+				var world_head: Vector3 = sk.global_transform * sk.get_bone_global_pose(i).origin
+				top = model.to_local(world_head).y + 0.6
+				break
+	crown.position.y = top
 	var crown_mat := StandardMaterial3D.new()
 	crown_mat.albedo_color = Color(0.5, 0.15, 0.05)
 	crown_mat.emission_enabled = true

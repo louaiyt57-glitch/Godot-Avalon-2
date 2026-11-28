@@ -8,11 +8,19 @@ extends Node3D
 
 const CHUNK := 16.0
 const CELLS := 16                     ## 16x16 quads per chunk -> 1 m cells
-const SPAN := 11                      ## chunks each side of the origin
+const SPAN := 24                      ## chunks each side of the origin
 const LOAD := 3                       ## chunk radius kept in the tree
 const KEEP := 5                       ## drop beyond this many chunks
 const FLOOR_DROP := -0.25             ## ground level under the dungeon
 const HILL_START := 48.0              ## metres past the dungeon box where hills rise
+
+## Three bands along +X, the direction the dungeon tunnel opens:
+##   barren sand (dungeon + training maze) -> forest -> medieval city.
+const FOREST_X := 146.0
+const CITY_X := 252.0
+const CITY_END := 350.0
+const MAZE_X := 74.0
+const MAZE_END := 140.0
 
 var _chunks := {}
 var _player: Node3D
@@ -23,10 +31,14 @@ var _last := Vector2i(-999, -999)
 var _trunk_mesh: Mesh
 var _crown_mesh: Mesh
 var _rock_mesh: Mesh
+var _bone_mesh: Mesh
 var _grass_mat: StandardMaterial3D
 var _wood_mat: StandardMaterial3D
 var _leaf_mat: StandardMaterial3D
 var _rock_mat: StandardMaterial3D
+var _sand_mat: StandardMaterial3D
+var _stone_mat: StandardMaterial3D
+var _bone_mat: StandardMaterial3D
 
 func setup(pl: Node3D) -> void:
 	_player = pl
@@ -36,19 +48,32 @@ func setup(pl: Node3D) -> void:
 
 func _build_shared() -> void:
 	_grass_mat = StandardMaterial3D.new()
-	_grass_mat.albedo_color = Color(0.19, 0.24, 0.17)
+	_grass_mat.albedo_color = Color(0.27, 0.34, 0.21)
 	_grass_mat.roughness = 1.0
 
 	_wood_mat = StandardMaterial3D.new()
 	_wood_mat.albedo_color = Color(0.16, 0.13, 0.10)
 
 	_leaf_mat = StandardMaterial3D.new()
-	_leaf_mat.albedo_color = Color(0.10, 0.17, 0.12)
+	_leaf_mat.albedo_color = Color(0.16, 0.28, 0.18)
 	_leaf_mat.roughness = 1.0
 
 	_rock_mat = StandardMaterial3D.new()
 	_rock_mat.albedo_color = Color(0.20, 0.20, 0.22)
 	_rock_mat.roughness = 1.0
+
+	# Barren waste: dry sand and dust, no green anywhere near the maze.
+	_sand_mat = StandardMaterial3D.new()
+	_sand_mat.albedo_color = Color(0.31, 0.25, 0.17)
+	_sand_mat.roughness = 1.0
+
+	# City ground: trodden earth with stone dust.
+	_stone_mat = StandardMaterial3D.new()
+	_stone_mat.albedo_color = Color(0.22, 0.21, 0.20)
+	_stone_mat.roughness = 1.0
+	_bone_mat = StandardMaterial3D.new()
+	_bone_mat.albedo_color = Color(0.42, 0.40, 0.34)
+	_bone_mat.roughness = 0.9
 
 	var trunk := CylinderMesh.new()
 	trunk.top_radius = 0.16
@@ -76,15 +101,49 @@ func _build_shared() -> void:
 	rock.material = _rock_mat
 	_rock_mesh = rock
 
+	var bone := SphereMesh.new()
+	bone.radius = 0.34
+	bone.height = 0.42
+	bone.radial_segments = 5
+	bone.rings = 3
+	bone.material = _bone_mat
+	_bone_mesh = bone
+
 ## Cheap deterministic height: two long swells plus a ripple, held flat around
 ## the whole dungeon footprint so the exit tunnel meets the grass level.
 func height_at(x: float, z: float) -> float:
-	var dx := maxf(maxf(-50.0 - x, x - 70.0), 0.0)
-	var dz := maxf(maxf(-50.0 - z, z - 46.0), 0.0)
-	var flat := smoothstep(12.0, 60.0, sqrt(dx * dx + dz * dz))
-	var h := (sin(x * 0.032) + cos(z * 0.028) + sin((x + z) * 0.017) * 0.7) * 3.6
-	h += sin(x * 0.12) * cos(z * 0.1) * 0.9
-	return FLOOR_DROP * (1.0 - flat) + h * flat
+	var flat := _flat(x, z)
+	# Dunes outside the flats: low in the waste, tall in the forest, gentle at
+	# the city walls. Same noise, three amplitudes, so it costs nothing extra.
+	var amp := 1.15
+	if x >= FOREST_X and x < CITY_X:
+		amp = 2.5
+	elif x >= CITY_X:
+		amp = 0.55
+	var h := (sin(x * 0.032) + cos(z * 0.028) + sin((x + z) * 0.017) * 0.7) * amp
+	h += sin(x * 0.12) * cos(z * 0.1) * 0.35 * amp
+	return (FLOOR_DROP + h) * (1.0 - flat)
+
+## 1 where the ground must be dead flat (dungeon, maze plateau, city plaza),
+## fading to 0 over ~20 m so the seams never show as a cliff.
+func _flat(x: float, z: float) -> float:
+	var f := _box_flat(x, z, -50.0, 70.0, -50.0, 46.0)
+	f = maxf(f, _box_flat(x, z, MAZE_X, MAZE_END + 4.0, -36.0, 36.0))
+	f = maxf(f, _box_flat(x, z, CITY_X, CITY_END + 6.0, -80.0, 80.0))
+	return f
+
+func _box_flat(x: float, z: float, x0: float, x1: float, z0: float, z1: float) -> float:
+	var dx := maxf(maxf(x0 - x, x - x1), 0.0)
+	var dz := maxf(maxf(z0 - z, z - z1), 0.0)
+	return 1.0 - smoothstep(0.0, 22.0, sqrt(dx * dx + dz * dz))
+
+## 0 barren waste, 1 forest, 2 city — picked from the chunk centre.
+func biome_at(x: float) -> int:
+	if x >= CITY_X:
+		return 2
+	if x >= FOREST_X:
+		return 1
+	return 0
 
 func _process(delta: float) -> void:
 	_timer += delta
@@ -122,8 +181,12 @@ func _build_chunk(key: Vector2i) -> void:
 	root.position = Vector3(key.x * CHUNK, 0.0, key.y * CHUNK)
 
 	var hs := _heights(key)
+	var biome := biome_at((float(key.x) + 0.5) * CHUNK)
 	var mi := MeshInstance3D.new()
-	mi.mesh = _chunk_mesh(hs)
+	mi.mesh = _chunk_mesh(hs, biome)
+	# The ground never casts: at a low moon angle its own shadow map showed as
+	# dark diagonal stripes across the hills. Props still cast their shadows.
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(mi)
 
 	# HeightMapShape3D, not a trimesh: it is the cheap, exact collider for a
@@ -140,13 +203,25 @@ func _build_chunk(key: Vector2i) -> void:
 	root.add_child(body)
 
 	var rnd := absi((key.x * 73856093) ^ (key.y * 19349663))
-	var trees := rnd % 4
-	if trees > 0:
-		_scatter(root, key, _trunk_mesh, trees, 0.8, 1.4, rnd)
-		_scatter(root, key, _crown_mesh, trees, 0.8, 1.4, rnd, 2.35)
-	var rocks := (rnd / 7) % 3
-	if rocks > 0:
+	var cx := (float(key.x) + 0.5) * CHUNK
+	if biome == 1:
+		# forest: thick canopy raised above head height, boulders between trunks
+		var trees := 4 + rnd % 4
+		_scatter(root, key, _trunk_mesh, trees, 1.15, 1.6, rnd)
+		_scatter(root, key, _crown_mesh, trees, 0.85, 1.2, rnd, 4.6)
+		var rocks := (rnd / 7) % 3
+		if rocks > 0:
+			_scatter(root, key, _rock_mesh, rocks, 0.5, 1.2, rnd + 11)
+	elif biome == 2:
+		# city: bare earth, only the odd boulder outside the walls
+		if cx > CITY_END + 4.0:
+			_scatter(root, key, _rock_mesh, 1 + (rnd / 7) % 2, 0.5, 1.4, rnd + 11)
+	else:
+		# barren waste: no trees at all, just rubble and the bones of old wars
+		var rocks := 2 + (rnd / 7) % 3
 		_scatter(root, key, _rock_mesh, rocks, 0.5, 1.6, rnd + 11)
+		if cx > 54.0 and cx < MAZE_X - 6.0 and (rnd % 3) == 0:
+			_scatter(root, key, _bone_mesh, 1 + rnd % 3, 0.6, 1.1, rnd + 23)
 
 	add_child(root)
 	_chunks[key] = root
@@ -183,10 +258,15 @@ func _heights(key: Vector2i) -> PackedFloat32Array:
 			hs[iz * (CELLS + 1) + ix] = height_at(bx + ix * step, bz + iz * step)
 	return hs
 
-func _chunk_mesh(hs: PackedFloat32Array) -> ArrayMesh:
+func _chunk_mesh(hs: PackedFloat32Array, biome: int) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_material(_grass_mat)
+	if biome == 1:
+		st.set_material(_grass_mat)
+	elif biome == 2:
+		st.set_material(_stone_mat)
+	else:
+		st.set_material(_sand_mat)
 	var step := CHUNK / float(CELLS)
 	for iz in CELLS:
 		for ix in CELLS:
@@ -198,9 +278,12 @@ func _chunk_mesh(hs: PackedFloat32Array) -> ArrayMesh:
 			var z0 := iz * step
 			var x1 := x0 + step
 			var z1 := z0 + step
-			# wound counter-clockwise seen from above, so normals point up
-			_tri(st, Vector3(x0, hs[i0], z0), Vector3(x0, hs[i2], z1), Vector3(x1, hs[i1], z1))
-			_tri(st, Vector3(x0, hs[i0], z0), Vector3(x1, hs[i1], z1), Vector3(x1, hs[i3], z0))
+			# Godot treats clockwise as the front face: reversed from the maths
+			# winding so the ground is visible from above. The heights must belong
+			# to the corner they are drawn at, or every cell twists and the
+			# surface shows diagonal cracks.
+			_tri(st, Vector3(x0, hs[i0], z0), Vector3(x1, hs[i3], z1), Vector3(x0, hs[i2], z1))
+			_tri(st, Vector3(x0, hs[i0], z0), Vector3(x1, hs[i1], z0), Vector3(x1, hs[i3], z1))
 	st.generate_normals()
 	return st.commit()
 

@@ -34,6 +34,11 @@ const SPECIES := {
 	"dragon": {"file": "cethiels-dragon-3d__dragon.glb", "height": 3.6, "hp": 320.0, "dmg": 34.0, "speed": 3.4},
 	"forest": {"file": "forest-monster__forest-monster-final.glb", "height": 4.4, "hp": 360.0, "dmg": 36.0, "speed": 2.3},
 	"earthdragon": {"file": "earth-dragon-lowpoly__earthdragon.glb", "height": 4.0, "hp": 400.0, "dmg": 38.0, "speed": 2.2},
+	# KayKit skeletons (CC0): the training maze garrison. Their own folder, so
+	# each entry carries a "dir" the model loader honours.
+	"skeleton": {"file": "Skeleton_Warrior.glb", "dir": "res://assets/skeletons/", "height": 2.0, "hp": 90.0, "dmg": 15.0, "speed": 3.4},
+	"minion": {"file": "Skeleton_Minion.glb", "dir": "res://assets/skeletons/", "height": 1.55, "hp": 60.0, "dmg": 11.0, "speed": 3.9},
+	"lich": {"file": "Skeleton_Mage.glb", "dir": "res://assets/skeletons/", "height": 2.1, "hp": 150.0, "dmg": 20.0, "speed": 2.8},
 }
 
 ## Every file in the folder, so the count is checkable against what shipped.

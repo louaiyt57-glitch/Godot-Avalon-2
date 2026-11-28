@@ -12,14 +12,14 @@ const FALL_GRAVITY_MULT := 1.6
 const TERMINAL_FALL := 45.0
 const ROLL_SPEED := 9.5
 
-const ROLL_COST := 18.0
-const LIGHT_COST := 14.0
-const HEAVY_COST := 24.0
-const SPRINT_DRAIN := 12.0
+const ROLL_COST := 11.0
+const LIGHT_COST := 5.0
+const HEAVY_COST := 13.0
+const SPRINT_DRAIN := 0.0
 const BOW_FOCUS := 15.0
-const BOW_STAMINA := 6.0
+const BOW_STAMINA := 2.0
 const CAST_FOCUS := 20.0
-const CAST_STAMINA := 10.0
+const CAST_STAMINA := 4.0
 const HITSTOP_LIGHT := 0.05
 const HITSTOP_HEAVY := 0.08
 
@@ -137,8 +137,8 @@ func _ready() -> void:
 	var lantern := OmniLight3D.new()
 	lantern.name = "Lantern"
 	lantern.light_color = Color(1.0, 0.78, 0.5)
-	lantern.light_energy = 0.95
-	lantern.omni_range = 8.5
+	lantern.light_energy = 1.5
+	lantern.omni_range = 9.5
 	lantern.omni_attenuation = 1.4
 	lantern.shadow_enabled = false
 	lantern.position = Vector3(0, 0.4, 0.6)
@@ -508,9 +508,9 @@ func _move_state(delta: float) -> void:
 	if Input.is_key_pressed(KEY_S): iv.y += 1
 	if touch_iv.length_squared() > 0.01:
 		iv = touch_iv
-	var sprinting := (Input.is_key_pressed(KEY_SHIFT) or touch_sprint) and iv != Vector2.ZERO and stamina > 1.0
-	if sprinting:
-		combat.drain_stamina(SPRINT_DRAIN * delta)
+	# Running costs nothing: the stamina bar is for fighting and dodging.
+	var sprinting := Input.is_key_pressed(KEY_SHIFT) or touch_sprint
+	sprinting = sprinting and iv != Vector2.ZERO
 
 	# All kinematics (gravity, acceleration, facing, move_and_slide) run in C++.
 	var planar := 0.0
