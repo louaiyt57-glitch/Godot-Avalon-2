@@ -24,7 +24,11 @@ const ROOMS := [
 	Rect2i(0, 14, 4, 6),    # west chamber (training)
 	Rect2i(16, 16, 4, 2),   # east corridor
 	Rect2i(20, 14, 4, 6),   # east chamber (treasure)
+	Rect2i(24, 15, 5, 2),   # exit tunnel into the open world
 ]
+
+## East edge of these cells stays wall-free, so the tunnel actually opens.
+const OPEN_EAST := [Vector2i(28, 15), Vector2i(28, 16)]
 
 var _cells := {}
 var _origin := Vector3.ZERO
@@ -178,7 +182,7 @@ func _gen_cells(cells: Array) -> Dictionary:
 			_part_wall(part, p + Vector3(0, 0, CELL * 0.5), 0.0)
 		if not _is_floor(c.x - 1, c.y):
 			_part_wall(part, p + Vector3(-CELL * 0.5, 0, 0), PI * 0.5)
-		if not _is_floor(c.x + 1, c.y):
+		if not _is_floor(c.x + 1, c.y) and not OPEN_EAST.has(c):
 			_part_wall(part, p + Vector3(CELL * 0.5, 0, 0), PI * 0.5)
 	return part
 

@@ -7,6 +7,7 @@ const BossScript := preload("res://scripts/boss.gd")
 const BonfireScript := preload("res://scripts/bonfire.gd")
 const PlayerScript := preload("res://scripts/player.gd")
 const WorldMapScript := preload("res://scripts/world_map.gd")
+const OpenWorldScript := preload("res://scripts/open_world.gd")
 const QuestScript := preload("res://scripts/quests.gd")
 
 const EnemyScene := preload("res://scenes/enemy.tscn")
@@ -27,6 +28,8 @@ var hitbox_pool: Node
 var reaper: Node
 var hit_ledger: Node
 var world: Node3D
+var open_world: Node3D
+var fx: Node3D
 var fog: Node3D
 var moon_light: DirectionalLight3D
 var world_env: Environment
@@ -62,6 +65,9 @@ var iso_glow := true
 var iso_shadow := true
 var iso_enemy := true
 var boss_bar_bg: ColorRect
+var target_bar_bg: ColorRect
+var target_bar_fill: ColorRect
+var target_label: Label
 var boss_bar_fill: ColorRect
 var boss_bar_title: Label
 var overlay: ColorRect
@@ -78,6 +84,18 @@ const ENEMY_SPOTS := [
 	Vector3(16, 1, 6), Vector3(0, 1, 2), Vector3(-22, 1, -18),
 	Vector3(22, 1, -18), Vector3(-8, 1, 18), Vector3(8, 1, 18),
 ]
+
+## One bestiary species per spawn point: the dungeon is a mixed menagerie now.
+const SPECIES_SPOTS := [
+	"wolf", "spider", "rat", "slime", "boar", "hornet", "croc", "bat", "limule",
+]
+
+## Out in the open world, a little further each time: bigger things live there.
+const WILD_SPOTS := [
+	Vector3(84, 0, 6), Vector3(96, 0, -12), Vector3(80, 0, 30),
+	Vector3(108, 0, 16), Vector3(120, 0, -6), Vector3(92, 0, 44),
+]
+const WILD_SPECIES := ["fox", "tiger", "bear", "cactus", "crab", "gorilla"]
 
 func _ready() -> void:
 	# Interpolation is opt-in per subtree: only the player (and its camera) turns it
@@ -396,6 +414,16 @@ func _build_arena() -> void:
 	world_info = world.build()
 	world.set_reaper(reaper)
 
+	open_world = Node3D.new()
+	open_world.name = "OpenWorld"
+	open_world.set_script(OpenWorldScript)
+	add_child(open_world)
+
+	fx = Node3D.new()
+	fx.name = "CombatFX"
+	fx.set_script(preload("res://scripts/hit_fx.gd"))
+	add_child(fx)
+
 func _spawn_bonfire() -> void:
 	var bonfire := Node3D.new()
 	bonfire.set_script(BonfireScript)
@@ -416,19 +444,30 @@ func _spawn_player() -> void:
 	probe_light.position = Vector3(0, 1.0, 0)
 	player.add_child(probe_light)
 	player.died.connect(report_player_death)
+	if open_world != null:
+		open_world.setup(player)
 	var TouchUi := preload("res://scripts/touch_ui.gd")
 	var touch_layer := CanvasLayer.new()
 	touch_layer.set_script(TouchUi)
 	add_child(touch_layer)
 
 func _spawn_enemies() -> void:
-	for pos in enemy_spots():
-		_spawn_knight(pos)
+	var spots := enemy_spots()
+	for i in spots.size():
+		_spawn_knight(spots[i], SPECIES_SPOTS[i % SPECIES_SPOTS.size()])
+	for i in WILD_SPOTS.size():
+		if open_world == null:
+			break
+		var p: Vector3 = WILD_SPOTS[i]
+		p.y = open_world.height_at(p.x, p.z) + 0.2
+		_spawn_knight(p, WILD_SPECIES[i % WILD_SPECIES.size()])
 
-func _spawn_knight(pos: Vector3) -> void:
+func _spawn_knight(pos: Vector3, kind := "") -> void:
 	var e: Node3D = enemy_pool.acquire()
 	if e == null:
 		return
+	if kind != "":
+		e.set_species(kind)
 	pos += Vector3(0, 0.5, 0)
 	e.set("home", pos)
 	e.set_meta("home", pos)
@@ -483,7 +522,9 @@ func _spawn_treasure() -> void:
 ## "enemies" group, so their spot frees up for the bonfire or a death
 ## respawn to call this).
 func _respawn_enemies() -> void:
-	for pos in enemy_spots():
+	var spots := enemy_spots()
+	for i in spots.size():
+		var pos: Vector3 = spots[i]
 		var occupied := false
 		for e in get_tree().get_nodes_in_group("enemies"):
 			if is_instance_valid(e) and e.has_meta("home"):
@@ -492,7 +533,7 @@ func _respawn_enemies() -> void:
 					occupied = true
 					break
 		if not occupied:
-			_spawn_knight(pos)
+			_spawn_knight(pos, SPECIES_SPOTS[i % SPECIES_SPOTS.size()])
 
 func _spawn_boss() -> void:
 	boss = CharacterBody3D.new()
@@ -592,6 +633,39 @@ func _build_ui() -> void:
 	boss_bar_title.add_theme_font_size_override("font_size", 15)
 	boss_bar_title.visible = false
 	ui.add_child(boss_bar_title)
+
+	# Target bar: sits just under the stamina strip and follows whatever enemy
+	# was hit last or is locked on, so "how much is left" is always readable.
+	target_bar_bg = ColorRect.new()
+	target_bar_bg.color = Color(0, 0, 0, 0.6)
+	target_bar_bg.anchor_left = 0.28
+	target_bar_bg.anchor_right = 0.72
+	target_bar_bg.anchor_top = 1.0
+	target_bar_bg.anchor_bottom = 1.0
+	target_bar_bg.offset_top = -74
+	target_bar_bg.offset_bottom = -60
+	target_bar_bg.visible = false
+	ui.add_child(target_bar_bg)
+	target_bar_fill = ColorRect.new()
+	target_bar_fill.color = Color(0.78, 0.22, 0.16)
+	target_bar_fill.set_anchors_preset(Control.PRESET_FULL_RECT)
+	target_bar_fill.offset_left = 2
+	target_bar_fill.offset_top = 2
+	target_bar_fill.offset_right = -2
+	target_bar_fill.offset_bottom = -2
+	target_bar_bg.add_child(target_bar_fill)
+	target_label = Label.new()
+	target_label.anchor_left = 0.28
+	target_label.anchor_right = 0.72
+	target_label.anchor_top = 1.0
+	target_label.anchor_bottom = 1.0
+	target_label.offset_top = -96
+	target_label.offset_bottom = -76
+	target_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	target_label.add_theme_font_size_override("font_size", 16)
+	target_label.add_theme_color_override("font_color", Color(0.92, 0.86, 0.8))
+	target_label.visible = false
+	ui.add_child(target_label)
 
 	overlay = ColorRect.new()
 	overlay.color = Color(0, 0, 0, 0)
@@ -830,6 +904,29 @@ func _process(delta: float) -> void:
 ## Event-driven HUD: a bar, a text or a colour is only written when its value
 ## actually moved, so an idle frame costs a handful of float compares and no
 ## Control redraw at all.
+## Bottom bar for the enemy being fought: locked target first, otherwise the
+## last one hit. Hidden the moment it dies, so the bar never lies.
+func _update_target_bar() -> void:
+	if target_bar_bg == null:
+		return
+	var t: Node3D = player.focus_target
+	if player.get("locked_target") != null and is_instance_valid(player.get("locked_target")):
+		t = player.get("locked_target")
+	if t == null or not is_instance_valid(t) or not t.is_inside_tree() or float(t.get("hp")) <= 0.0:
+		if target_bar_bg.visible:
+			target_bar_bg.visible = false
+			target_label.visible = false
+		return
+	var ratio := clampf(float(t.get("hp")) / maxf(float(t.get("max_hp")), 1.0), 0.0, 1.0)
+	if not target_bar_bg.visible:
+		target_bar_bg.visible = true
+		target_label.visible = true
+	target_bar_fill.anchor_right = ratio
+	var shown: String = String(t.get("species")).capitalize()
+	if shown == "":
+		shown = "ENEMY"
+	target_label.text = "%s  %d / %d" % [shown, int(t.get("hp")), int(t.get("max_hp"))]
+
 func _update_hud(delta: float) -> void:
 	# Frame counter twice a second: reading it costs nothing, but the label is
 	# rewritten only when the whole number changes.
@@ -840,6 +937,7 @@ func _update_hud(delta: float) -> void:
 		if fps_now != int(_hud_cache.get("fps", -1)):
 			_hud_cache["fps"] = fps_now
 			fps_label.text = "%d FPS" % fps_now
+	_update_target_bar()
 	var hp_ratio: float = clampf(player.hp / player.max_hp, 0.0, 1.0)
 	var st_ratio: float = clampf(player.stamina / player.max_stamina, 0.0, 1.0)
 	var mp_ratio: float = clampf(player.mana / player.max_mana, 0.0, 1.0)

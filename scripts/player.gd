@@ -24,6 +24,7 @@ const HITSTOP_LIGHT := 0.05
 const HITSTOP_HEAVY := 0.08
 
 const WEAPON_NAMES := ["SWORD", "SPEAR", "BOW", "SORCERY"]
+const WeaponAnims := preload("res://scripts/weapon_anims.gd")
 
 var max_hp := 120.0
 var hp := max_hp
@@ -174,6 +175,10 @@ func _setup_mannequin() -> void:
 		var lib := anim.get_animation_library("")
 		for a in baked.get_animation_list():
 			lib.add_animation(a, baked.get_animation(a))
+	# Bow, spear and spell poses are authored here; the CC0 libraries have none.
+	var made := WeaponAnims.install(anim)
+	if made > 0:
+		print("weapon clips installed: ", made)
 	anim.play("Idle")
 	rig_root = u1_root
 	if STEPPED_ANIM:
@@ -682,12 +687,12 @@ func _start_attack(heavy: bool) -> bool:
 		state = "bow"
 		state_time = 0.55
 		_armed_at = 0.3
-		_play("Spell_Simple_Idle", 0.1, 1.0)
+		_play("Bow_Draw", 0.12, 1.0)
 	elif weapon == 3:
 		state = "cast"
 		state_time = 0.7
 		_armed_at = 0.4
-		_play("Spell_Simple_Enter", 0.08, 2.0)
+		_play("Cast_Charge", 0.1, 1.05)
 	else:
 		state = "attack"
 		state_time = 0.5 if heavy else 0.38
@@ -695,7 +700,10 @@ func _start_attack(heavy: bool) -> bool:
 		_attack_assist(heavy)
 		if weapon == 1:
 			combo_step = (combo_step + 1) % 2
-			_play("Punch_Cross" if combo_step == 0 else "Punch_Jab", 0.05, 1.15)
+			if heavy:
+				_play("Spear_Sweep", 0.06, 1.05)
+			else:
+				_play("Spear_Thrust_A", 0.05, 1.15 if combo_step == 0 else 1.35)
 		elif heavy:
 			_play("Sword_Dash_RM", 0.05, 1.1)
 		else:
@@ -705,6 +713,8 @@ func _start_attack(heavy: bool) -> bool:
 
 var attack_heavy := false
 var _armed_at := 0.0
+## Last enemy this player touched: the bottom bar follows it until it dies.
+var focus_target: Node3D = null
 
 func _do_weapon_effect() -> void:
 	if weapon == 0:
@@ -712,13 +722,17 @@ func _do_weapon_effect() -> void:
 		_melee_hit(2.1, dmg)
 		_swing_fx(Color(0.9, 0.92, 1.0))
 	elif weapon == 1:
-		_melee_hit(3.1, 42.0)
+		_melee_hit(3.1, 52.0 if attack_heavy else 42.0)
 		_swing_fx(Color(0.9, 0.85, 0.7))
 	elif weapon == 2:
-		_play("OverhandThrow", 0.03, 1.4)
+		_play("Bow_Release", 0.03, 1.2)
 		_shoot("arrow", 30.0, 34.0, Color(0.85, 0.8, 0.6))
+		var fx: Node = get_parent().get("fx")
+		if fx != null:
+			fx.sparks(weapon_tip.global_position, Color(0.95, 0.85, 0.55), 5)
 	elif weapon == 3:
-		_play("Spell_Simple_Shoot", 0.03, 1.5)
+		_play("Cast_Release", 0.04, 1.3)
+		cast_fx(weapon_tip.global_position, Color(1.0, 0.5, 0.15))
 		_shoot("fireball", 46.0, 20.0, Color(1.0, 0.45, 0.1))
 
 ## Foot IK: two probes under the feet, the lower one wins, so the character
@@ -768,66 +782,42 @@ func _melee_hit(reach: float, dmg: float) -> void:
 	var landed := false
 	for i in hits:
 		targets[i].take_hit(dmg, global_position)
+		hit_sparks(targets[i].global_position + Vector3(0, 1.0, 0), Color(1.0, 0.8, 0.4))
+		focus_target = targets[i]
 		landed = true
 	if landed and hitstop != null:
 		hitstop.trigger(HITSTOP_HEAVY if attack_heavy else HITSTOP_LIGHT)
 
-var _fx_pool: Array[MeshInstance3D] = []
-
-## Slash arcs are reused: one mesh + material per slot, hidden between swings,
-## so a swing costs no allocation and no shader compile mid-fight.
+## Slash arcs come from the shared CombatFX node: a crescent that grows out of
+## the weapon, never the old expanding ring the circle-shaped hitbox used.
 func _swing_fx(color: Color) -> void:
-	var mi: MeshInstance3D = null
-	for m in _fx_pool:
-		if not m.visible:
-			mi = m
-			break
-	if mi == null:
-		mi = _new_fx_torus()
-		_fx_pool.append(mi)
-	var mat: StandardMaterial3D = mi.material_override
-	mat.albedo_color = Color(color.r, color.g, color.b, 0.6)
-	mat.emission = color
-	mi.visible = true
-	mi.transparency = 0.0
-	mi.scale = Vector3.ONE
-	mi.position = weapon_tip.global_position
-	mi.rotation_degrees = Vector3(70, model.rotation.y, 0)
-	var tw := mi.create_tween()
-	tw.tween_property(mi, "scale", Vector3.ONE * 1.8, 0.18)
-	tw.parallel().tween_property(mi, "transparency", 1.0, 0.18)
-	tw.tween_callback(func() -> void: mi.visible = false)
+	var fx: Node = get_parent().get("fx")
+	if fx == null:
+		return
+	var yaw := model.rotation.y
+	if weapon == 1:
+		fx.thrust(weapon_tip.global_position, yaw, color)
+	elif weapon == 2:
+		fx.thrust(weapon_tip.global_position, yaw, color)
+	else:
+		fx.slash(weapon_tip.global_position, yaw, color, attack_heavy)
 
-func _new_fx_torus() -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var mesh := TorusMesh.new()
-	mesh.inner_radius = 0.7
-	mesh.outer_radius = 1.0
-	mi.mesh = mesh
-	mi.material_override = _emissive(Color(1, 1, 1, 0.6))
-	mi.visible = false
-	get_parent().add_child(mi)
-	return mi
+## Small spark burst where a hit landed, colour matched to the weapon.
+func hit_sparks(pos: Vector3, color: Color) -> void:
+	var fx: Node = get_parent().get("fx")
+	if fx != null:
+		fx.sparks(pos, color, 7)
+
+func cast_fx(pos: Vector3, color: Color) -> void:
+	var fx: Node = get_parent().get("fx")
+	if fx != null:
+		fx.cast(pos, color, true)
 
 ## Shader pre-warm: draw the slash material once at load, so the first swing
 ## does not compile a pipeline in front of the player.
 func prewarm_fx() -> void:
-	_swing_fx_material_compile()
 	if lock_marker == null:
 		_make_lock_marker()
-
-func _swing_fx_material_compile() -> void:
-	var mi: MeshInstance3D = _fx_pool[0] if not _fx_pool.is_empty() else _new_fx_torus()
-	if _fx_pool.is_empty():
-		_fx_pool.append(mi)
-	mi.position = global_position + Vector3(0, 1.2, 0)
-	mi.scale = Vector3.ONE * 0.05
-	mi.visible = true
-	# one rendered frame is enough for the pipeline to exist
-	await get_tree().process_frame
-	await get_tree().process_frame
-	mi.visible = false
-	mi.scale = Vector3.ONE
 
 func _emissive(color: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()

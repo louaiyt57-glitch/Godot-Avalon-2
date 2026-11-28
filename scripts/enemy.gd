@@ -9,6 +9,12 @@ const CHASE_SPEED := 3.4
 const ATTACK_RANGE := 2.2
 const SIGHT_RANGE := 20.0
 
+const Bestiary := preload("res://scripts/bestiary.gd")
+
+var species := ""
+var height := 1.7
+var chase_speed := CHASE_SPEED
+var shape_node: CollisionShape3D
 var max_hp := 70.0
 var hp := max_hp
 var poise_max := 30.0
@@ -45,26 +51,59 @@ func _ready() -> void:
 		core.reset(poise_max)
 	collision_layer = Layers.ACTOR
 	collision_mask = Layers.WORLD | Layers.PLAYER
-	var shape := CollisionShape3D.new()
+	shape_node = CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	cap.radius = 0.45
 	cap.height = 1.7
-	shape.shape = cap
-	shape.position.y = 0.9
-	add_child(shape)
+	shape_node.shape = cap
+	shape_node.position.y = 0.9
+	add_child(shape_node)
 
 	model = Node3D.new()
 	add_child(model)
+	_build_model()
+	body_mat = StandardMaterial3D.new()
+	body_mat.albedo_color = Color(0.18, 0.15, 0.13)
+	body_mat.roughness = 0.85
+
+## Swap the creature a pooled enemy wears. The pool prewarms bodies before any
+## spawn point exists, so this rebuilds the visual (once, not per frame).
+func set_species(kind: String) -> void:
+	if kind == species:
+		return
+	species = kind
+	if is_inside_tree() and model != null:
+		_build_model()
+
+func _build_model() -> void:
+	for c in model.get_children():
+		c.queue_free()
+	actor = null
+	if species != "" and Bestiary.has(species):
+		var st := Bestiary.stats(species)
+		var vis := Node3D.new()
+		vis.set_script(preload("res://scripts/monster_model.gd"))
+		model.add_child(vis)
+		vis.build_from(Bestiary.DIR + str(st["file"]), float(st["height"]))
+		actor = vis
+		height = float(st["height"])
+		max_hp = float(st["hp"])
+		hp = max_hp
+		damage = float(st["dmg"])
+		chase_speed = float(st["speed"])
+		var c2 := CapsuleShape3D.new()
+		c2.radius = clampf(height * 0.28, 0.3, 1.6)
+		c2.height = maxf(0.8, height)
+		shape_node.shape = c2
+		shape_node.position.y = height * 0.5
+		return
 	var vis := Node3D.new()
 	vis.set_script(preload("res://scripts/actor_model.gd"))
 	vis.position.y = 0.0
 	model.add_child(vis)
 	vis.build(Color.WHITE, 1.0)
 	actor = vis
-	body_mat = StandardMaterial3D.new()
-	body_mat.albedo_color = Color(0.18, 0.15, 0.13)
-	body_mat.roughness = 0.85
-
+	height = 1.7
 	var eyes := MeshInstance3D.new()
 	var em := SphereMesh.new()
 	em.radius = 0.06
@@ -73,6 +112,9 @@ func _ready() -> void:
 	eyes.position = Vector3(0, 1.7, 0.3)
 	eyes.material_override = _glow(Color(1.0, 0.25, 0.1))
 	model.add_child(eyes)
+	body_mat = StandardMaterial3D.new()
+	body_mat.albedo_color = Color(0.18, 0.15, 0.13)
+	body_mat.roughness = 0.85
 
 func _glow(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -132,8 +174,8 @@ func _physics_process(delta: float) -> void:
 				state_time = 0.7
 			elif dist < SIGHT_RANGE:
 				var d := to_p.normalized()
-				velocity.x = d.x * CHASE_SPEED
-				velocity.z = d.z * CHASE_SPEED
+				velocity.x = d.x * chase_speed
+				velocity.z = d.z * chase_speed
 				moving = true
 			else:
 				velocity.x = move_toward(velocity.x, 0, 10 * delta)
