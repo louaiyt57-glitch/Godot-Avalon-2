@@ -12,9 +12,9 @@ enum Tier { LOW, MEDIUM, HIGH }
 
 const TIER_NAMES := ["منخفض", "متوسط", "عالي"]
 const TIER_PRESETS := [
-	{"scale": 0.62, "shadow": 12.0, "far": 70.0, "msaa": Viewport.MSAA_DISABLED, "particles": 0.35, "fog": 0.0},
-	{"scale": 0.80, "shadow": 20.0, "far": 110.0, "msaa": Viewport.MSAA_DISABLED, "particles": 0.7, "fog": 1.0},
-	{"scale": 1.00, "shadow": 28.0, "far": 160.0, "msaa": Viewport.MSAA_2X, "particles": 1.0, "fog": 1.0},
+	{"scale": 0.62, "shadow": 12.0, "far": 38.0, "msaa": Viewport.MSAA_DISABLED, "particles": 0.35, "fog": 0.0},
+	{"scale": 0.80, "shadow": 20.0, "far": 42.0, "msaa": Viewport.MSAA_DISABLED, "particles": 0.7, "fog": 1.0},
+	{"scale": 1.00, "shadow": 28.0, "far": 48.0, "msaa": Viewport.MSAA_2X, "particles": 1.0, "fog": 1.0},
 ]
 
 const SAVE_PATH := "user://settings.cfg"
