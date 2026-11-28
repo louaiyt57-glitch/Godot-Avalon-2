@@ -61,6 +61,7 @@ var glow_btn: Button
 var shadow_btn: Button
 var enemy_btn: Button
 var volume_btn: Button
+var warn_rect: ColorRect
 var upgrade_btn: Button
 var fps_label: Label
 ## Isolation switches for finding a frame-rate killer on the phone: each one
@@ -148,6 +149,15 @@ func _build_vignette() -> void:
 	rect.anchor_right = 1.0
 	rect.anchor_bottom = 1.0
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# A red breath when the bar is empty, so a player knows why the swing did
+	# not come out without having to look away from the fight.
+	warn_rect = ColorRect.new()
+	warn_rect.name = "WarnRect"
+	warn_rect.color = Color(0.65, 0.06, 0.05, 0.0)
+	warn_rect.anchor_right = 1.0
+	warn_rect.anchor_bottom = 1.0
+	warn_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(warn_rect)
 	layer.add_child(rect)
 
 ## C++ side of memory management: pooling, batched freeing, struct hit ledger.
@@ -1074,6 +1084,12 @@ var hud_dynamic: CanvasLayer
 func _process(delta: float) -> void:
 	_flush_hits()
 	_check_city_entry()
+	if warn_rect != null and player != null:
+		var empty: bool = Time.get_ticks_msec() - int(player.blocked_at) < 450
+		var a := 0.0
+		if empty:
+			a = 0.07 + 0.06 * (0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.008))
+		warn_rect.color.a = a
 	_update_dynamic_resolution(delta)
 	_cull_timer += delta
 	if _cull_timer >= 0.5:

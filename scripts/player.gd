@@ -709,11 +709,14 @@ func _drink() -> void:
 func _start_attack(heavy: bool) -> bool:
 	if weapon == 2:
 		if not combat.try_spend_focus(BOW_FOCUS, BOW_STAMINA):
+			blocked_at = Time.get_ticks_msec()
 			return false
 	elif weapon == 3:
 		if not combat.try_spend_focus(CAST_FOCUS, CAST_STAMINA):
+			blocked_at = Time.get_ticks_msec()
 			return false
 	elif not combat.try_spend_stamina(HEAVY_COST if heavy else LIGHT_COST):
+		blocked_at = Time.get_ticks_msec()
 		return false
 	attack_heavy = heavy
 	attack_armed = true
@@ -892,6 +895,7 @@ func _shoot(kind: String, dmg: float, speed: float, color: Color) -> void:
 var lock_marker: Node3D
 var lock_mat: StandardMaterial3D
 var _step_t := 0.0
+var blocked_at := 0
 
 func _make_lock_marker() -> void:
 	lock_marker = Node3D.new()
