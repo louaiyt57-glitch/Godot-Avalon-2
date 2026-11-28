@@ -10,7 +10,7 @@ func _ready() -> void:
 	monitoring = true
 	monitorable = true
 	collision_layer = 0
-	collision_mask = 1  # the player's layer only
+	collision_mask = Layers.PLAYER  # the player's layer only
 	var shape := CollisionShape3D.new()
 	var s := SphereShape3D.new()
 	s.radius = 1.4

@@ -20,6 +20,7 @@ func _ready() -> void:
 	var flames := CPUParticles3D.new()
 	flames.position.y = 0.3
 	flames.amount = 26
+	Quality.cap_particles(flames, 26, true)
 	flames.lifetime = 0.9
 	flames.emitting = true
 	flames.direction = Vector3.UP

@@ -29,6 +29,7 @@ var max_hp := 120.0
 var hp := max_hp
 var combat: Node
 var hitstop: Node
+var hitbox_pool: Node
 var _stamina_fallback := 100.0
 var _mana_fallback := 100.0
 var max_stamina: float:
@@ -67,6 +68,8 @@ var camera: Camera3D
 var model: Node3D
 var anim: AnimationPlayer
 var motor: Node
+var foot_ik: Node = null
+const MODEL_BASE_Y := 0.05
 var weapon_tip: Marker3D
 var sword_mesh: MeshInstance3D
 var spear_mesh: MeshInstance3D
@@ -77,8 +80,8 @@ var souls_pending := 0
 
 func _ready() -> void:
 	add_to_group("player")
-	collision_layer = 1
-	collision_mask = 1
+	collision_layer = Layers.PLAYER
+	collision_mask = Layers.WORLD
 
 	var shape := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
@@ -139,6 +142,15 @@ func _ready() -> void:
 		hitstop = ClassDB.instantiate("HitStop")
 		hitstop.name = "HitStop"
 		add_child(hitstop)
+	if ClassDB.class_exists("FootIk"):
+		# Foot IK is player (and boss) only: it costs two rays per tick.
+		foot_ik = ClassDB.instantiate("FootIk")
+		foot_ik.name = "FootIk"
+		foot_ik.configure(0.7, 0.34, 14.0)
+		add_child(foot_ik)
+	var game := get_parent()
+	if game != null and game.get("hitbox_pool") != null:
+		hitbox_pool = game.hitbox_pool
 
 func _setup_mannequin() -> void:
 	# Original animated mannequin: its own rig already matches the UAL clips.
@@ -332,6 +344,7 @@ func _physics_process(delta: float) -> void:
 		buffer_time -= delta
 	if combat != null:
 		combat.tick(delta)
+	_update_foot_ik(delta)
 
 	if Input.is_key_pressed(KEY_1): _select_weapon(0)
 	elif Input.is_key_pressed(KEY_2): _select_weapon(1)
@@ -588,17 +601,56 @@ func _do_weapon_effect() -> void:
 		_play("Spell_Simple_Shoot", 0.03, 1.5)
 		_shoot("fireball", 46.0, 20.0, Color(1.0, 0.45, 0.1))
 
+## Foot IK: two probes under the feet, the lower one wins, so the character
+## stands on the step instead of sinking into it or floating over it.
+func _update_foot_ik(delta: float) -> void:
+	if foot_ik == null or model == null:
+		return
+	var space := get_world_3d().direct_space_state
+	if space == null:
+		return
+	var ly := _ground_y(-0.18, space)
+	var ry := _ground_y(0.18, space)
+	var off: float = foot_ik.solve(ly, ry, global_position.y + MODEL_BASE_Y, delta)
+	model.position.y = MODEL_BASE_Y + off
+
+func _ground_y(side: float, space: PhysicsDirectSpaceState3D) -> float:
+	var from := global_position + Vector3(side, 0.65, 0)
+	var q := PhysicsRayQueryParameters3D.create(from, from + Vector3(0, -1.5, 0), Layers.WORLD)
+	q.exclude = [get_rid()]
+	var hit: Dictionary = space.intersect_ray(q)
+	if hit.is_empty():
+		return from.y
+	return float(hit["position"].y)
+
 func _melee_hit(reach: float, dmg: float) -> void:
 	var fwd := -model.global_transform.basis.z
 	fwd.y = 0
 	fwd = fwd.normalized()
-	for e in get_tree().get_nodes_in_group("enemies"):
-		var to_e: Vector3 = e.global_position - global_position
-		to_e.y = 0
-		if to_e.length() < reach and fwd.dot(to_e.normalized()) > 0.35:
-			e.take_hit(dmg, global_position)
-			if hitstop != null:
-				hitstop.trigger(HITSTOP_HEAVY if attack_heavy else HITSTOP_LIGHT)
+	var targets := get_tree().get_nodes_in_group("enemies")
+	var positions := PackedVector3Array()
+	for e in targets:
+		positions.push_back(e.global_position)
+	var hits: PackedInt32Array
+	if hitbox_pool != null:
+		# Pooled box, armed only for this swing frame: same reach and arc as
+		# before, but the box lives in C++ and remembers who it already hit.
+		hitbox_pool.arm(0, global_position, fwd, reach, 0.35, dmg, attack_heavy)
+		hits = hitbox_pool.test(0, positions)
+		hitbox_pool.disarm(0)
+	else:
+		hits = PackedInt32Array()
+		for i in targets.size():
+			var to_e: Vector3 = positions[i] - global_position
+			to_e.y = 0
+			if to_e.length() < reach and fwd.dot(to_e.normalized()) > 0.35:
+				hits.push_back(i)
+	var landed := false
+	for i in hits:
+		targets[i].take_hit(dmg, global_position)
+		landed = true
+	if landed and hitstop != null:
+		hitstop.trigger(HITSTOP_HEAVY if attack_heavy else HITSTOP_LIGHT)
 
 var _fx_pool: Array[MeshInstance3D] = []
 
@@ -784,6 +836,6 @@ func revive(pos: Vector3) -> void:
 	estus = 3
 	model.rotation = Vector3.ZERO
 	dead_immune = false
-	collision_layer = 1
+	collision_layer = Layers.PLAYER
 	state = "move"
 	_play("Idle", 0.1)

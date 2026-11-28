@@ -21,8 +21,14 @@ var attack_pattern := 0
 func _ready() -> void:
 	add_to_group("enemies")
 	add_to_group("boss")
-	collision_layer = 2
-	collision_mask = 1
+	if ClassDB.class_exists("FootIk"):
+		# Boss gets foot planting too (player + boss only, enemies never do).
+		foot_ik = ClassDB.instantiate("FootIk")
+		foot_ik.name = "FootIk"
+		foot_ik.configure(0.9, 0.4, 12.0)
+		add_child(foot_ik)
+	collision_layer = Layers.ACTOR
+	collision_mask = Layers.WORLD | Layers.PLAYER
 	var shape := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	cap.radius = 1.1
@@ -63,6 +69,47 @@ func _ready() -> void:
 	aura.position.y = 2.5
 	add_child(aura)
 
+## Same distance LOD as the regular enemies: parked skeleton when out of sight.
+var anim_lod: Node = null
+var _ap_on := true
+var foot_ik: Node = null
+
+func _update_foot_ik(delta: float) -> void:
+	if foot_ik == null or model == null:
+		return
+	var space := get_world_3d().direct_space_state
+	if space == null:
+		return
+	var ly := _ground_y(-0.4, space)
+	var ry := _ground_y(0.4, space)
+	var off: float = foot_ik.solve(ly, ry, global_position.y, delta)
+	model.position.y = off
+
+func _ground_y(side: float, space: PhysicsDirectSpaceState3D) -> float:
+	var from := global_position + Vector3(side, 0.9, 0)
+	var q := PhysicsRayQueryParameters3D.create(from, from + Vector3(0, -1.8, 0), Layers.WORLD)
+	q.exclude = [get_rid()]
+	var hit: Dictionary = space.intersect_ray(q)
+	if hit.is_empty():
+		return from.y
+	return float(hit["position"].y)
+
+func _update_lod(dist: float, delta: float) -> bool:
+	if anim_lod == null:
+		if not ClassDB.class_exists("AnimationLod"):
+			return true
+		anim_lod = ClassDB.instantiate("AnimationLod")
+		# Boss: full rate up close, half rate in the middle band, parked beyond.
+		anim_lod.configure(20.0, 46.0, 32.0)
+		add_child(anim_lod)
+	var mode: int = anim_lod.advance(dist)
+	var want := mode == 0
+	var ap = actor.get("ap") if actor != null else null
+	if ap != null and _ap_on != want:
+		_ap_on = want
+		ap.process_mode = Node.PROCESS_MODE_INHERIT if want else Node.PROCESS_MODE_DISABLED
+	return mode != 2
+
 func _physics_process(delta: float) -> void:
 	if state == "dead":
 		return
@@ -78,7 +125,9 @@ func _physics_process(delta: float) -> void:
 	to_p.y = 0
 	var dist := to_p.length()
 
-	_update_anim()
+	if _update_lod(dist, delta):
+		_update_anim()
+	_update_foot_ik(delta)
 
 	match state:
 		"dormant":

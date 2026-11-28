@@ -39,9 +39,16 @@ func _ensure_built() -> void:
 	_mi.material_override = _mat
 	add_child(_mi)
 
-	collision_layer = 0
-	collision_mask = 1 | 2
-	body_entered.connect(_on_body)
+	collision_layer = Layers.FX
+	collision_mask = Layers.WORLD | Layers.ACTOR
+	# No overlap detection at all: the shot is moved by raycast each step (see
+	# _physics_process), so nothing but the query below touches physics.
+	monitoring = false
+	monitorable = false
+
+func _ready() -> void:
+	# Built once per pooled node, and inert (no overlap detection) while parked.
+	_ensure_built()
 
 func setup(d: float, s: float, color: Color, group: String, k: String) -> void:
 	_ensure_built()
@@ -58,7 +65,6 @@ func setup(d: float, s: float, color: Color, group: String, k: String) -> void:
 
 func on_pool_acquire() -> void:
 	life = 3.0
-	_shooter_grace = 0.0
 	_flying = true
 
 func on_pool_release() -> void:
@@ -66,27 +72,36 @@ func on_pool_release() -> void:
 	shooter = null
 	pool = null
 
-var _shooter_grace := 0.0
-
 func _physics_process(delta: float) -> void:
 	if not _flying:
 		return
-	global_position += dir * speed * delta
 	life -= delta
-	# never hit the body that fired it, even on the frame it spawns
-	_shooter_grace += delta
 	if life <= 0.0:
 		_finish()
-
-func _on_body(body: Node3D) -> void:
-	if not _flying:
 		return
-	if body == shooter and _shooter_grace < 0.25:
-		return
-	if body.is_in_group(target_group):
-		body.take_hit(dmg, global_position - dir)
-		_impact()
-		_finish()
+	# Kinematic sweep instead of a rigid body or an Area overlap: one ray that
+	# spans the whole step, so a 34 m/s arrow cannot tunnel through a 0.45 m
+	# enemy even when physics runs at 30 Hz.
+	var from := global_position
+	var to := from + dir * speed * delta
+	var space := get_world_3d().direct_space_state
+	if space != null:
+		var q := PhysicsRayQueryParameters3D.create(from, to, Layers.WORLD | Layers.ACTOR)
+		q.collide_with_areas = false
+		q.collide_with_bodies = true
+		q.hit_from_inside = false
+		if shooter is CollisionObject3D:
+			q.exclude = [shooter.get_rid()]
+		var hit := space.intersect_ray(q)
+		if not hit.is_empty():
+			global_position = hit.position
+			var body: Object = hit.collider
+			if body != null and body.has_method("take_hit") and body.is_in_group(target_group):
+				body.take_hit(dmg, global_position - dir)
+			_impact()
+			_finish()
+			return
+	global_position = to
 
 func _finish() -> void:
 	_flying = false
@@ -110,6 +125,7 @@ func _impact() -> void:
 	col.set_color(0, Color(1.0, 0.6, 0.2) if kind == "fireball" else Color(0.8, 0.8, 0.8))
 	col.set_color(1, Color(0.2, 0.1, 0.05))
 	sparks.color_ramp = col
+	Quality.cap_particles(sparks, 8)
 	get_parent().add_child(sparks)
 	sparks.global_position = global_position
 	# the burst is one-shot; hand it to the reaper instead of a timer node

@@ -12,12 +12,15 @@ const QuestScript := preload("res://scripts/quests.gd")
 const EnemyScene := preload("res://scenes/enemy.tscn")
 const DamageScene := preload("res://scenes/damage_number.tscn")
 const ProjectileScene := preload("res://scenes/projectile.tscn")
+const DebrisScene := preload("res://scenes/debris.tscn")
 
 var souls: int = 0
 var world_info: Dictionary = {}
 var enemy_pool: Node
 var label_pool: Node
 var proj_pool: Node
+var debris_pool: Node
+var hitbox_pool: Node
 var reaper: Node
 var hit_ledger: Node
 var world: Node3D
@@ -40,6 +43,8 @@ var mp_fill: ColorRect
 var hp_text: Label
 var souls_label: Label
 var weapon_label: Label
+var quality_btn: Button
+var fps_btn: Button
 var boss_bar_bg: ColorRect
 var boss_bar_fill: ColorRect
 var boss_bar_title: Label
@@ -70,6 +75,8 @@ func _ready() -> void:
 	_spawn_boss()
 	_spawn_treasure()
 	_build_ui()
+	if Quality != null and player != null and player.camera != null:
+		Quality.bind(moon_light, player.camera, fog)
 
 ## C++ side of memory management: pooling, batched freeing, struct hit ledger.
 func _build_pooling() -> void:
@@ -100,6 +107,15 @@ func _build_pooling() -> void:
 	proj_pool.name = "ProjectilePool"
 	add_child(proj_pool)
 	proj_pool.configure(ProjectileScene, 6)
+
+	hitbox_pool = ClassDB.instantiate("HitboxPool")
+	hitbox_pool.name = "Hitboxes"
+	add_child(hitbox_pool)
+
+	debris_pool = ClassDB.instantiate("NodePool")
+	debris_pool.name = "DebrisPool"
+	add_child(debris_pool)
+	debris_pool.configure(DebrisScene, 9)
 
 ## One pooled number per target per frame; hits were merged in C++.
 func _flush_hits() -> void:
@@ -398,11 +414,27 @@ func _on_enemy_defeated() -> void:
 	if quests != null:
 		quests.on_enemy_killed()
 
+## Three reused chunks per corpse. They rest, freeze after two seconds and go
+## back to the pool, so a hall full of dead knights adds no physics work.
+func spawn_debris(at: Vector3, count: int = 3) -> void:
+	if debris_pool == null:
+		return
+	for i in count:
+		var chunk = debris_pool.acquire()
+		if chunk == null:
+			return
+		chunk.global_position = at + Vector3(randf_range(-0.25, 0.25), 0.45, randf_range(-0.25, 0.25))
+		var out := Vector3(randf_range(-1.4, 1.4), randf_range(1.6, 2.6), randf_range(-1.4, 1.4))
+		var spin := Vector3(randf_range(-6, 6), randf_range(-6, 6), randf_range(-6, 6))
+		chunk.launch(out, spin)
+
 ## The treasure chest from the map stands here; walking into it opens it once
 ## and pays souls (quest step 3 of the opening chain).
 func _spawn_treasure() -> void:
 	var area := Area3D.new()
 	area.name = "Treasure"
+	area.collision_layer = 0
+	area.collision_mask = Layers.PLAYER
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = Vector3(1.8, 1.6, 1.8)
@@ -450,18 +482,27 @@ func _on_boss_engaged() -> void:
 
 func _build_ui() -> void:
 	var ui := CanvasLayer.new()
-	ui.name = "UI"
+	ui.name = "UIStatic"
+	ui.layer = 0
 	add_child(ui)
+	# Dynamic layer: only the bar fills live here, so the static frame, labels
+	# and boss bar never join the redraw of a changing fill.
+	var dyn := CanvasLayer.new()
+	dyn.name = "UIDynamic"
+	dyn.layer = 1
+	add_child(dyn)
+	hud_static = ui
+	hud_dynamic = dyn
 
-	hp_fill = _bar(ui, Vector2(24, 22), Vector2(340, 18), Color(0.62, 0.10, 0.10))
-	st_fill = _bar(ui, Vector2(24, 46), Vector2(260, 12), Color(0.35, 0.52, 0.18))
-	mp_fill = _bar(ui, Vector2(24, 64), Vector2(200, 12), Color(0.22, 0.34, 0.62))
+	hp_fill = _bar(ui, dyn, Vector2(24, 22), Vector2(340, 18), Color(0.62, 0.10, 0.10))
+	st_fill = _bar(ui, dyn, Vector2(24, 46), Vector2(260, 12), Color(0.35, 0.52, 0.18))
+	mp_fill = _bar(ui, dyn, Vector2(24, 64), Vector2(200, 12), Color(0.22, 0.34, 0.62))
 	focus_tag = Label.new()
 	focus_tag.text = "FOCUS"
 	focus_tag.position = Vector2(232, 58)
 	focus_tag.add_theme_font_size_override("font_size", 14)
 	focus_tag.add_theme_color_override("font_color", Color(0.55, 0.65, 0.95))
-	ui.add_child(focus_tag)
+	dyn.add_child(focus_tag)
 
 	hp_text = Label.new()
 	hp_text.position = Vector2(30, 20)
@@ -533,6 +574,18 @@ func _build_ui() -> void:
 	quests.set_script(QuestScript)
 	add_child(quests)
 	quests.setup(ui, ui_font)
+	_untouch(ui)
+	_untouch(dyn)
+
+## Touch target off: labels, frames and decorative rects never intercept a tap,
+## so a swipe that starts over the HUD still reaches the camera.
+func _untouch(node: Node) -> void:
+	for child in node.get_children():
+		if child is Button:
+			continue
+		if child is Control:
+			(child as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_untouch(child)
 
 ## In-game menu: a small button that pauses and offers resume / restart, so a
 ## phone player is never stuck with no way out of a fight or a death.
@@ -602,6 +655,23 @@ func _build_pause_menu() -> void:
 	restart.set_meta("restart", true)
 	box.add_child(restart)
 
+	# Graphics + battery settings (tiers change real settings, not just scale).
+	quality_btn = _menu_button("", Color(0.22, 0.26, 0.34, 0.9), func() -> void:
+		Quality.cycle_tier())
+	box.add_child(quality_btn)
+	fps_btn = _menu_button("", Color(0.22, 0.26, 0.34, 0.9), func() -> void:
+		Quality.cycle_fps_lock())
+	box.add_child(fps_btn)
+	Quality.tier_changed.connect(func(_t: int) -> void: _refresh_settings_buttons())
+	Quality.fps_lock_changed.connect(func(_f: int) -> void: _refresh_settings_buttons())
+	_refresh_settings_buttons()
+
+func _refresh_settings_buttons() -> void:
+	if quality_btn != null:
+		quality_btn.text = "الجودة: %s" % Quality.TIER_NAMES[Quality.tier]
+	if fps_btn != null:
+		fps_btn.text = "الإطارات: %s" % ("تلقائي" if Quality.fps_lock == 0 else "%d FPS" % Quality.fps_lock)
+
 func _menu_button(text: String, color: Color, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
@@ -628,48 +698,85 @@ func _set_paused(on: bool) -> void:
 	get_tree().paused = on
 	pause_panel.visible = on
 
-func _bar(ui: CanvasLayer, pos: Vector2, sz: Vector2, fill_color: Color) -> ColorRect:
+func _bar(ui: CanvasLayer, dyn: CanvasLayer, pos: Vector2, sz: Vector2, fill_color: Color) -> ColorRect:
 	var bg := ColorRect.new()
 	bg.color = Color(0, 0, 0, 0.55)
 	bg.position = pos
 	bg.size = sz
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(bg)
 	var fill := ColorRect.new()
 	fill.color = fill_color
-	fill.position = Vector2(2, 2)
+	fill.position = pos + Vector2(2, 2)
 	fill.size = sz - Vector2(4, 4)
-	bg.add_child(fill)
+	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dyn.add_child(fill)
 	return fill
 
 var flash_t := 0.0
+var _hud_cache := {}
+var _cull_timer := 0.0
+var hud_static: CanvasLayer
+var hud_dynamic: CanvasLayer
 
 func _process(delta: float) -> void:
 	_flush_hits()
 	_update_dynamic_resolution(delta)
+	_cull_timer += delta
+	if _cull_timer >= 0.5:
+		_cull_timer = 0.0
+		var cam := get_viewport().get_camera_3d()
+		if cam != null:
+			Quality.cull_particles(cam.global_position)
 	if player == null:
 		return
+	_update_hud(delta)
+
+## Event-driven HUD: a bar, a text or a colour is only written when its value
+## actually moved, so an idle frame costs a handful of float compares and no
+## Control redraw at all.
+func _update_hud(delta: float) -> void:
 	var hp_ratio: float = clampf(player.hp / player.max_hp, 0.0, 1.0)
 	var st_ratio: float = clampf(player.stamina / player.max_stamina, 0.0, 1.0)
-	hp_fill.size.x = 336.0 * hp_ratio
-	st_fill.size.x = 256.0 * st_ratio
-	# warning flash when stamina empty or HP critical
-	flash_t += delta * 8.0
-	var pulse := 0.5 + 0.5 * sin(flash_t)
-	if st_ratio <= 0.01:
-		st_fill.color = Color(0.75, 0.15, 0.1).lerp(Color(0.35, 0.52, 0.18), pulse)
+	var mp_ratio: float = clampf(player.mana / player.max_mana, 0.0, 1.0)
+	if absf(hp_ratio - float(_hud_cache.get("hp", -1.0))) > 0.003:
+		_hud_cache["hp"] = hp_ratio
+		hp_fill.size.x = 336.0 * hp_ratio
+	if absf(st_ratio - float(_hud_cache.get("st", -1.0))) > 0.003:
+		_hud_cache["st"] = st_ratio
+		st_fill.size.x = 256.0 * st_ratio
+	if absf(mp_ratio - float(_hud_cache.get("mp", -1.0))) > 0.003:
+		_hud_cache["mp"] = mp_ratio
+		mp_fill.size.x = 196.0 * mp_ratio
+
+	# Warning flash only runs while the warning is on: no sin() cost otherwise.
+	var warn_st := st_ratio <= 0.01
+	var warn_hp := hp_ratio < 0.3
+	var warn_mp: bool = player.mana < player.CAST_FOCUS
+	if not (warn_st or warn_hp or warn_mp):
+		if bool(_hud_cache.get("warn", false)):
+			_hud_cache["warn"] = false
+			st_fill.color = Color(0.35, 0.52, 0.18)
+			hp_fill.color = Color(0.62, 0.18, 0.14)
+			mp_fill.color = Color(0.22, 0.34, 0.62)
 	else:
-		st_fill.color = Color(0.35, 0.52, 0.18)
-	if hp_ratio < 0.3:
-		hp_fill.color = Color(0.8, 0.1, 0.08).lerp(Color(0.62, 0.18, 0.14), pulse)
-	else:
-		hp_fill.color = Color(0.62, 0.18, 0.14)
-	var focus_ratio: float = clampf(player.mana / player.max_mana, 0.0, 1.0)
-	mp_fill.size.x = 196.0 * focus_ratio
-	if player.mana < player.CAST_FOCUS:
-		mp_fill.color = Color(0.22, 0.34, 0.62).lerp(Color(0.6, 0.6, 0.65), pulse)
-	else:
-		mp_fill.color = Color(0.22, 0.34, 0.62)
-	hp_text.text = "%d / %d" % [maxi(ceili(player.hp), 0), int(player.max_hp)]
-	estus_label.text = "ESTUS  ×%d" % player.estus
+		_hud_cache["warn"] = true
+		flash_t += delta * 8.0
+		var pulse := 0.5 + 0.5 * sin(flash_t)
+		st_fill.color = Color(0.75, 0.15, 0.1).lerp(Color(0.35, 0.52, 0.18), pulse) if warn_st else Color(0.35, 0.52, 0.18)
+		hp_fill.color = Color(0.8, 0.1, 0.08).lerp(Color(0.62, 0.18, 0.14), pulse) if warn_hp else Color(0.62, 0.18, 0.14)
+		mp_fill.color = Color(0.22, 0.34, 0.62).lerp(Color(0.6, 0.6, 0.65), pulse) if warn_mp else Color(0.22, 0.34, 0.62)
+
+	var hp_line := "%d / %d" % [maxi(ceili(player.hp), 0), int(player.max_hp)]
+	if hp_line != str(_hud_cache.get("hp_line", "")):
+		_hud_cache["hp_line"] = hp_line
+		hp_text.text = hp_line
+	var estus_line := "ESTUS  ×%d" % player.estus
+	if estus_line != str(_hud_cache.get("estus", "")):
+		_hud_cache["estus"] = estus_line
+		estus_label.text = estus_line
 	if boss != null:
-		boss_bar_fill.size.x = 876.0 * clampf(boss.hp / boss.max_hp, 0.0, 1.0)
+		var b_ratio: float = clampf(boss.hp / boss.max_hp, 0.0, 1.0)
+		if absf(b_ratio - float(_hud_cache.get("boss", -1.0))) > 0.003:
+			_hud_cache["boss"] = b_ratio
+			boss_bar_fill.size.x = 876.0 * b_ratio

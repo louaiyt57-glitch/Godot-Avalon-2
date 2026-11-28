@@ -43,8 +43,8 @@ func _ready() -> void:
 		core.name = "CombatCore"
 		add_child(core)
 		core.reset(poise_max)
-	collision_layer = 2
-	collision_mask = 1
+	collision_layer = Layers.ACTOR
+	collision_mask = Layers.WORLD | Layers.PLAYER
 	var shape := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	cap.radius = 0.45
@@ -82,6 +82,29 @@ func _glow(c: Color) -> StandardMaterial3D:
 	m.albedo_color = c
 	return m
 
+## Distance LOD: a far actor parks its AnimationPlayer, so its skeleton (bones
+## and the secondary motion that rides on them) is not evaluated at all until
+## the player walks back inside the near band.
+var anim_lod: Node = null
+var _ap_on := true
+
+func _update_lod(dist: float, delta: float) -> bool:
+	if anim_lod == null:
+		if not ClassDB.class_exists("AnimationLod"):
+			return true
+		anim_lod = ClassDB.instantiate("AnimationLod")
+		# Near: every tick. Middle: every second tick (half the animation work).
+		# Far: skeleton parked, the animation player stops running entirely.
+		anim_lod.configure(12.0, 30.0, 22.0)
+		add_child(anim_lod)
+	var mode: int = anim_lod.advance(dist)
+	var want := mode == 0
+	var ap = actor.get("ap") if actor != null else null
+	if ap != null and _ap_on != want:
+		_ap_on = want
+		ap.process_mode = Node.PROCESS_MODE_INHERIT if want else Node.PROCESS_MODE_DISABLED
+	return mode != 2
+
 func _physics_process(delta: float) -> void:
 	if state == "dead":
 		return
@@ -97,7 +120,8 @@ func _physics_process(delta: float) -> void:
 	to_p.y = 0
 	var dist := to_p.length()
 	var moving := false
-	_update_anim()
+	if _update_lod(dist, delta):
+		_update_anim()
 	match state:
 		"idle":
 			if dist < SIGHT_RANGE:
@@ -225,6 +249,8 @@ func _die() -> void:
 	var game := _game()
 	if game != null and game.has_method("add_souls"):
 		game.add_souls(soul_value)
+	if game != null and game.has_method("spawn_debris"):
+		game.spawn_debris(global_position, 3)
 	if death_tween != null and death_tween.is_valid():
 		death_tween.kill()
 	death_tween = create_tween()
@@ -274,4 +300,4 @@ func on_pool_acquire() -> void:
 		actor.play("HumanArmature|Idle", 0.1)
 	if not is_in_group("enemies"):
 		add_to_group("enemies")
-	collision_layer = 2
+	collision_layer = Layers.ACTOR

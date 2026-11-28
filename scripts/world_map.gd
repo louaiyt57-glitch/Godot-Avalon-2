@@ -80,26 +80,31 @@ func _is_floor(cx: int, cz: int) -> bool:
 # ------------------------------------------------------------ generation
 
 func _make_geometry() -> void:
-	for key in _cells.keys():
-		var c: Vector2i = key
-		var room: int = _room_of.get(c, 0)
-		var p := cell_world(c.x, c.y)
-		var roll := absi((c.x * 73856093) ^ (c.y * 19349663)) % 100
-		var piece := "floor_tile_large"
-		if roll < 8:
-			piece = "floor_tile_large_rocks"
-		elif roll < 12:
-			piece = "floor_dirt_large"
-		_add(room, "floors", piece, Transform3D(Basis(), p))
-		# walls grow where the floor stops, so rooms and corridors close up
-		if not _is_floor(c.x, c.y - 1):
-			_wall_at(room, p + Vector3(0, 0, -CELL * 0.5), 0.0)
-		if not _is_floor(c.x, c.y + 1):
-			_wall_at(room, p + Vector3(0, 0, CELL * 0.5), 0.0)
-		if not _is_floor(c.x - 1, c.y):
-			_wall_at(room, p + Vector3(-CELL * 0.5, 0, 0), PI * 0.5)
-		if not _is_floor(c.x + 1, c.y):
-			_wall_at(room, p + Vector3(CELL * 0.5, 0, 0), PI * 0.5)
+	# The per-cell work (floor piece, wall placement, collision boxes) is pure
+	# math with no scene-tree access, so it is split by room and handed to the
+	# worker pool instead of blocking the main thread. Anything the threads
+	# write goes into their own dictionary and is merged here afterwards.
+	var groups := _cells_by_room()
+	var results: Array = []
+	results.resize(groups.size())
+	var mutex := Mutex.new()
+	var tasks: Array[int] = []
+	for i in groups.size():
+		var cells: Array = groups[i]
+		if cells.is_empty():
+			continue
+		var idx := i
+		var batch := cells
+		tasks.append(WorkerThreadPool.add_task(func() -> void:
+			var part := _gen_cells(batch)
+			mutex.lock()
+			results[idx] = part
+			mutex.unlock()))
+	for t in tasks:
+		WorkerThreadPool.wait_for_task_completion(t)
+	for i in results.size():
+		if results[i] != null:
+			_merge_room(i, results[i])
 
 	# --- arena pillars every four cells, so the fight has cover
 	for cx in range(6, 18, 4):
@@ -153,6 +158,59 @@ func _room_at(cx: int, cz: int) -> int:
 func _wall_at(room: int, pos: Vector3, yaw: float) -> void:
 	_add(room, "floors", "wall", Transform3D(Basis().rotated(Vector3.UP, yaw), pos))
 	_add_box_collision(room, pos + Vector3(0, 2, 0), Vector3(4.0, 4.0, 0.8), yaw)
+
+## Worker-thread side of the generation: writes into a private dictionary.
+func _gen_cells(cells: Array) -> Dictionary:
+	var part := {"floors": {}, "props": {}, "colliders": []}
+	for c in cells:
+		var p := cell_world(c.x, c.y)
+		var roll := absi((c.x * 73856093) ^ (c.y * 19349663)) % 100
+		var piece := "floor_tile_large"
+		if roll < 8:
+			piece = "floor_tile_large_rocks"
+		elif roll < 12:
+			piece = "floor_dirt_large"
+		_part_add(part, "floors", piece, Transform3D(Basis(), p))
+		# walls grow where the floor stops, so rooms and corridors close up
+		if not _is_floor(c.x, c.y - 1):
+			_part_wall(part, p + Vector3(0, 0, -CELL * 0.5), 0.0)
+		if not _is_floor(c.x, c.y + 1):
+			_part_wall(part, p + Vector3(0, 0, CELL * 0.5), 0.0)
+		if not _is_floor(c.x - 1, c.y):
+			_part_wall(part, p + Vector3(-CELL * 0.5, 0, 0), PI * 0.5)
+		if not _is_floor(c.x + 1, c.y):
+			_part_wall(part, p + Vector3(CELL * 0.5, 0, 0), PI * 0.5)
+	return part
+
+func _part_add(part: Dictionary, bucket: String, piece: String, xf: Transform3D) -> void:
+	var dict: Dictionary = part[bucket]
+	if not dict.has(piece):
+		dict[piece] = []
+	dict[piece].append(xf)
+
+func _part_wall(part: Dictionary, pos: Vector3, yaw: float) -> void:
+	_part_add(part, "floors", "wall", Transform3D(Basis().rotated(Vector3.UP, yaw), pos))
+	part["colliders"].append([pos + Vector3(0, 2, 0), Vector3(4.0, 4.0, 0.8), yaw])
+
+func _cells_by_room() -> Array:
+	var groups: Array = []
+	for i in ROOMS.size():
+		groups.append([])
+	for key in _cells.keys():
+		var c: Vector2i = key
+		groups[_room_of.get(c, 0)].append(c)
+	return groups
+
+func _merge_room(room: int, part: Dictionary) -> void:
+	for bucket in ["floors", "props"]:
+		var src: Dictionary = part[bucket]
+		var dst: Dictionary = _data[room][bucket]
+		for piece in src.keys():
+			if not dst.has(piece):
+				dst[piece] = []
+			dst[piece].append_array(src[piece])
+	for box in part["colliders"]:
+		_data[room]["colliders"].append(box)
 
 func _add(room: int, bucket: String, piece: String, xf: Transform3D) -> void:
 	var dict: Dictionary = _data[room][bucket]

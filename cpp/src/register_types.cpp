@@ -1,5 +1,8 @@
 #include <godot_cpp/core/class_db.hpp>
+#include "anim_lod.h"
 #include "combat_core.h"
+#include "foot_ik.h"
+#include "hitbox_pool.h"
 #include "deferred_reaper.h"
 #include "hit_ledger.h"
 #include "light_probe_grid.h"
@@ -22,6 +25,9 @@ static void avalon_init_level(ModuleInitializationLevel p_level) {
 		ClassDB::register_class<avalon::DeferredReaper>();
 		ClassDB::register_class<avalon::HitLedger>();
 		ClassDB::register_class<avalon::LightProbeGrid>();
+		ClassDB::register_class<avalon::HitboxPool>();
+		ClassDB::register_class<avalon::AnimationLod>();
+		ClassDB::register_class<avalon::FootIk>();
 	}
 }
 
