@@ -36,6 +36,7 @@ var _pending: Array = []      # room indices waiting for their frame slot
 var _reaper: Node = null
 var _cache := {}              # piece -> Mesh (loaded once, shared)
 var _mats := {}               # piece -> Material sharing one atlas
+var _torch_lights: Array = [] # OmniLights under the torches, for shadow LOD
 var _atlas: Texture2D = null  # the kit ships 26 identical copies of it
 
 func build() -> Dictionary:
@@ -131,6 +132,21 @@ func _make_geometry() -> void:
 	_add(hall, "props", "chair", Transform3D(Basis(), cell_world(14, 20)))
 	_add(hall, "props", "barrel_large", Transform3D(Basis(), cell_world(8, 15)))
 
+## Cheap "baked lightmap": a corner tile gets darker, everything gets a small
+## hash-based tint that never changes.
+func _baked_tile_color(xf: Transform3D) -> Color:
+	var cx := int(round((xf.origin.x + _origin.x - CELL * 0.5) / CELL))
+	var cz := int(round((xf.origin.z + _origin.z - CELL * 0.5) / CELL))
+	var walls := 0
+	for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		if not _is_floor(cx + d.x, cz + d.y):
+			walls += 1
+	var shade := 1.0 - float(walls) * 0.08
+	var h := absi((cx * 92837111) ^ (cz * 689287499)) % 100
+	shade *= 0.94 + float(h) * 0.0006
+	shade = clampf(shade, 0.55, 1.0)
+	return Color(shade, shade, shade, 1.0)
+
 func _room_at(cx: int, cz: int) -> int:
 	return _room_of.get(Vector2i(cx, cz), 0)
 
@@ -200,10 +216,31 @@ func _load_room(i: int) -> void:
 		_spawn_multimesh(root, piece, data["floors"][piece])
 	for piece in data["props"]:
 		_spawn_multimesh(root, piece, data["props"][piece])
+		if piece.begins_with("torch"):
+			for xf in data["props"][piece]:
+				_add_torch_light(root, xf)
 	for c in data["colliders"]:
 		_add_room_collision(root, c[0], c[1], c[2])
 	_add_lod_proxy(i, root)
+	_add_reflection_probe(i, root)
 	_loaded[i] = root
+
+## One reflection probe per big room, rendered once: the metal on weapons and
+## helmets reflects the room without any real-time SSR cost.
+func _add_reflection_probe(i: int, root: Node3D) -> void:
+	var r: Rect2 = _room_rects[i]
+	if r.size.x * r.size.y < 64.0:
+		return
+	var probe := ReflectionProbe.new()
+	probe.update_mode = ReflectionProbe.UPDATE_ONCE
+	probe.size = Vector3(r.size.x, 6.0, r.size.y)
+	probe.position = Vector3(r.get_center().x, 2.0, r.get_center().y)
+	probe.box_projection = true
+	probe.interior = true
+	probe.enable_shadows = false
+	probe.max_distance = 40.0
+	probe.intensity = 0.8
+	root.add_child(probe)
 
 ## Far rooms drop to one flat box instead of hundreds of textured tiles.
 func _add_lod_proxy(i: int, root: Node3D) -> void:
@@ -300,10 +337,35 @@ func _material_for(piece: String, mesh: Mesh) -> Material:
 		return null
 	var mat: StandardMaterial3D = src.duplicate()
 	mat.albedo_texture = _shared_atlas()
+	# per-instance colours carry the baked shading (see _bake_tile_colors)
+	mat.vertex_color_use_as_albedo = true
 	_mats[piece] = mat
 	return mat
 
 ## One MultiMeshInstance3D per piece type keeps the draw calls low on a phone.
+## Torches get a cheap point light with shadows off; the game turns shadows on
+## only for the two nearest ones.
+func _add_torch_light(root: Node3D, xf: Transform3D) -> void:
+	var light := OmniLight3D.new()
+	light.position = xf.origin + Vector3(0, 0.4, 0)
+	light.omni_range = 7.5
+	light.light_energy = 1.25
+	light.light_color = Color(1.0, 0.72, 0.42)
+	light.shadow_enabled = false
+	light.distance_fade_enabled = true
+	light.distance_fade_begin = 18.0
+	light.distance_fade_length = 8.0
+	root.add_child(light)
+	_torch_lights.append(light)
+
+func torch_lights() -> Array:
+	var live: Array = []
+	for l in _torch_lights:
+		if is_instance_valid(l):
+			live.append(l)
+	_torch_lights = live
+	return _torch_lights
+
 func _spawn_multimesh(root: Node3D, piece: String, xfs: Array) -> void:
 	var mesh := _mesh_for(piece)
 	if mesh == null:
@@ -311,9 +373,18 @@ func _spawn_multimesh(root: Node3D, piece: String, xfs: Array) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = mesh
+	var baked := piece.begins_with("floor")
+	if baked:
+		# must be set before the instance count exists
+		mm.use_colors = true
 	mm.instance_count = xfs.size()
 	for i in xfs.size():
 		mm.set_instance_transform(i, xfs[i])
+	if baked:
+		# baked light: darker tiles against walls, plus a little variation,
+		# stored per instance once instead of lit every frame
+		for i in xfs.size():
+			mm.set_instance_color(i, _baked_tile_color(xfs[i]))
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
 	mmi.material_override = _material_for(piece, mesh)

@@ -22,6 +22,9 @@ var reaper: Node
 var hit_ledger: Node
 var world: Node3D
 var fog: Node3D
+var moon_light: DirectionalLight3D
+var probe_grid: Node
+var probe_light: OmniLight3D
 var _dyn_scale := 1.0
 var _fps_avg := 60.0
 var _stream_t := 0.0
@@ -84,6 +87,10 @@ func _build_pooling() -> void:
 	add_child(enemy_pool)
 	enemy_pool.configure(EnemyScene, enemy_spots().size())
 
+	probe_grid = ClassDB.instantiate("LightProbeGrid")
+	probe_grid.name = "LightProbes"
+	add_child(probe_grid)
+
 	label_pool = ClassDB.instantiate("NodePool")
 	label_pool.name = "DamagePool"
 	add_child(label_pool)
@@ -102,6 +109,7 @@ func _flush_hits() -> void:
 		world.stream_update(player.global_position)
 		if player.camera != null:
 			world.update_visibility(player.camera.global_position)
+		_update_light_shadows()
 	if fog != null and player != null:
 		fog.global_position = Vector3(player.global_position.x, 0.0, player.global_position.z)
 	if hit_ledger == null:
@@ -290,7 +298,34 @@ func _build_environment() -> void:
 	moon.light_color = Color(0.7, 0.75, 1.0)
 	moon.light_energy = 0.9
 	moon.shadow_enabled = true
+	# one cascade instead of four, and no shadows past 20 m: the mobile way
+	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	moon.directional_shadow_max_distance = 20.0
+	moon.shadow_bias = 0.04
+	moon.shadow_normal_bias = 1.2
+	moon.shadow_blur = 1.5
 	add_child(moon)
+	moon_light = moon
+
+## Shadow distance culling: only the two nearest torches may cast shadows,
+## and never past 15 m. Everything else keeps its cheap blob shadow.
+func _update_light_shadows() -> void:
+	if player == null or world == null:
+		return
+	var lights: Array = world.torch_lights()
+	if probe_grid != null and probe_light != null:
+		probe_grid.clear_probes()
+		for light in lights:
+			probe_grid.add_probe(light.global_position, light.light_color, light.light_energy)
+		var at: Vector3 = player.global_position + Vector3(0, 1.0, 0)
+		probe_light.light_color = probe_grid.sample(at)
+		probe_light.light_energy = probe_grid.sample_energy(at) * 0.8
+	lights.sort_custom(func(a, b) -> bool:
+		return a.global_position.distance_to(player.global_position) < b.global_position.distance_to(player.global_position))
+	for i in lights.size():
+		var light: OmniLight3D = lights[i]
+		var d: float = light.global_position.distance_to(player.global_position)
+		light.shadow_enabled = i < 2 and d < 15.0
 
 func _ground_material(color: Color, rough := 0.95) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -329,6 +364,13 @@ func _spawn_player() -> void:
 	player.set_script(PlayerScript)
 	player.position = world_info.get("spawn", Vector3(0, 1, -24)) + Vector3(0, 1.0, 0)
 	add_child(player)
+	probe_light = OmniLight3D.new()
+	probe_light.name = "ProbeLight"
+	probe_light.omni_range = 4.0
+	probe_light.light_energy = 0.0
+	probe_light.shadow_enabled = false
+	probe_light.position = Vector3(0, 1.0, 0)
+	player.add_child(probe_light)
 	player.died.connect(report_player_death)
 	var TouchUi := preload("res://scripts/touch_ui.gd")
 	var touch_layer := CanvasLayer.new()

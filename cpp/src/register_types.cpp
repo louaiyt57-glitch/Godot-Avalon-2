@@ -2,6 +2,7 @@
 #include "combat_core.h"
 #include "deferred_reaper.h"
 #include "hit_ledger.h"
+#include "light_probe_grid.h"
 #include "hit_stop.h"
 #include "node_pool.h"
 #include "player_combat.h"
@@ -20,6 +21,7 @@ static void avalon_init_level(ModuleInitializationLevel p_level) {
 		ClassDB::register_class<avalon::NodePool>();
 		ClassDB::register_class<avalon::DeferredReaper>();
 		ClassDB::register_class<avalon::HitLedger>();
+		ClassDB::register_class<avalon::LightProbeGrid>();
 	}
 }
 
