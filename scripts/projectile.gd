@@ -99,8 +99,8 @@ func _impact() -> void:
 	var sparks := CPUParticles3D.new()
 	sparks.one_shot = true
 	sparks.emitting = true
-	sparks.amount = 12
-	sparks.lifetime = 0.4
+	sparks.amount = 8
+	sparks.lifetime = 0.3
 	sparks.explosiveness = 1.0
 	sparks.direction = Vector3.UP
 	sparks.spread = 180.0

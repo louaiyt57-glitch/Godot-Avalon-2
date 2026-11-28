@@ -21,6 +21,9 @@ var proj_pool: Node
 var reaper: Node
 var hit_ledger: Node
 var world: Node3D
+var fog: Node3D
+var _dyn_scale := 1.0
+var _fps_avg := 60.0
 var _stream_t := 0.0
 var quests: Node
 var player: CharacterBody3D
@@ -97,6 +100,10 @@ func _flush_hits() -> void:
 	if _stream_t > 0.25 and world != null and player != null:
 		_stream_t = 0.0
 		world.stream_update(player.global_position)
+		if player.camera != null:
+			world.update_visibility(player.camera.global_position)
+	if fog != null and player != null:
+		fog.global_position = Vector3(player.global_position.x, 0.0, player.global_position.z)
 	if hit_ledger == null:
 		return
 	for hit in hit_ledger.flush():
@@ -215,7 +222,47 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 # ---------------------------------------------------------------- world
 
+## Fake volumetric fog: two flat layers that follow the player, sampling one
+## packed texture (R falloff, G grain, B banding) in a mediump shader.
+func _build_fog() -> void:
+	var shader: Shader = load("res://shaders/fog_layer.gdshader")
+	var packed: Texture2D = load("res://assets/fx/packed_channels.png")
+	fog = Node3D.new()
+	fog.name = "Fog"
+	add_child(fog)
+	for i in 2:
+		var quad := QuadMesh.new()
+		quad.size = Vector2(44.0 - i * 10.0, 44.0 - i * 10.0)
+		quad.orientation = PlaneMesh.FACE_Y
+		var mi := MeshInstance3D.new()
+		mi.mesh = quad
+		var mat := ShaderMaterial.new()
+		mat.shader = shader
+		mat.set_shader_parameter("packed", packed)
+		mat.set_shader_parameter("tint", Color(0.3, 0.34, 0.46))
+		mat.set_shader_parameter("density", 0.15 + i * 0.06)
+		mat.set_shader_parameter("drift_speed", 0.012 + i * 0.008)
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.position = Vector3(0, 0.6 + i * 1.1, 0)
+		fog.add_child(mi)
+
+## Dynamic resolution: drop the 3D scale a little when frame rate sags in
+## combat, restore it when the scene calms down.
+func _update_dynamic_resolution(delta: float) -> void:
+	var fps := float(Engine.get_frames_per_second())
+	_fps_avg = lerpf(_fps_avg, fps, clampf(delta * 3.0, 0.0, 1.0))
+	var want := _dyn_scale
+	if _fps_avg < 48.0:
+		want = maxf(0.65, _dyn_scale - 0.04)
+	elif _fps_avg > 57.0:
+		want = minf(1.0, _dyn_scale + 0.02)
+	if absf(want - _dyn_scale) > 0.001:
+		_dyn_scale = want
+		get_viewport().scaling_3d_scale = _dyn_scale
+
 func _build_environment() -> void:
+	_build_fog()
 	var we := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
@@ -556,6 +603,7 @@ var flash_t := 0.0
 
 func _process(delta: float) -> void:
 	_flush_hits()
+	_update_dynamic_resolution(delta)
 	if player == null:
 		return
 	var hp_ratio: float = clampf(player.hp / player.max_hp, 0.0, 1.0)

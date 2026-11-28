@@ -11,6 +11,9 @@ const CELL := 4.0
 const K := "res://assets/kaykit/"
 const LOAD_RADIUS := 18.0
 const KEEP_RADIUS := 34.0
+## Beyond DETAIL_RANGE a room draws one flat LOD box instead of its tiles.
+const DETAIL_RANGE := 26.0
+const COARSE_RANGE := 48.0
 
 ## Room rectangles in grid cells: x, z, width, depth.
 const ROOMS := [
@@ -199,7 +202,56 @@ func _load_room(i: int) -> void:
 		_spawn_multimesh(root, piece, data["props"][piece])
 	for c in data["colliders"]:
 		_add_room_collision(root, c[0], c[1], c[2])
+	_add_lod_proxy(i, root)
 	_loaded[i] = root
+
+## Far rooms drop to one flat box instead of hundreds of textured tiles.
+func _add_lod_proxy(i: int, root: Node3D) -> void:
+	var r: Rect2 = _room_rects[i]
+	var box := BoxMesh.new()
+	box.size = Vector3(r.size.x, 0.2, r.size.y)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = box
+	mm.instance_count = 1
+	mm.set_instance_transform(0, Transform3D(Basis(), Vector3(r.get_center().x, -0.1, r.get_center().y)))
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "LOD"
+	mmi.multimesh = mm
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(0.3, 0.32, 0.38)
+	mmi.material_override = mat
+	mmi.visibility_range_begin = DETAIL_RANGE
+	mmi.visibility_range_end = COARSE_RANGE
+	root.add_child(mmi)
+
+## Cheap occlusion culling: a room whose sample points are all behind walls is
+## hidden even though it is inside the streaming radius.
+func update_visibility(cam_pos: Vector3) -> void:
+	if _loaded.is_empty():
+		return
+	var space := get_world_3d().direct_space_state
+	for i in _loaded.keys():
+		var node: Node3D = _loaded[i]
+		if node == null or not is_instance_valid(node):
+			continue
+		node.visible = _room_seen(i, cam_pos, space)
+
+func _room_seen(i: int, cam_pos: Vector3, space: PhysicsDirectSpaceState3D) -> bool:
+	var r: Rect2 = _room_rects[i]
+	var pts := [
+		Vector3(r.get_center().x, 1.0, r.get_center().y),
+		Vector3(r.position.x + 0.6, 1.2, r.position.y + 0.6),
+		Vector3(r.end.x - 0.6, 1.2, r.end.y - 0.6),
+		Vector3(r.position.x + 0.6, 1.2, r.end.y - 0.6),
+		Vector3(r.end.x - 0.6, 1.2, r.position.y + 0.6),
+	]
+	for p in pts:
+		var q := PhysicsRayQueryParameters3D.create(cam_pos, p, 1)
+		if space.intersect_ray(q).is_empty():
+			return true
+	return false
 
 func _unload(i: int) -> void:
 	var node: Node3D = _loaded.get(i)
@@ -265,6 +317,8 @@ func _spawn_multimesh(root: Node3D, piece: String, xfs: Array) -> void:
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
 	mmi.material_override = _material_for(piece, mesh)
+	# distance LOD: tiles vanish past DETAIL_RANGE, the room's LOD box stays
+	mmi.visibility_range_end = DETAIL_RANGE
 	mmi.name = piece
 	root.add_child(mmi)
 
