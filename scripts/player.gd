@@ -31,6 +31,7 @@ var hp := max_hp
 var combat: Node
 var hitstop: Node
 var hitbox_pool: Node
+var dust_pool: Node
 var _stamina_fallback := 100.0
 var _mana_fallback := 100.0
 var max_stamina: float:
@@ -167,6 +168,8 @@ func _ready() -> void:
 	var game := get_parent()
 	if game != null and game.get("hitbox_pool") != null:
 		hitbox_pool = game.hitbox_pool
+	if game != null and game.get("dust_pool") != null:
+		dust_pool = game.dust_pool
 
 func _setup_mannequin() -> void:
 	# Original animated mannequin: its own rig already matches the UAL clips.
@@ -460,6 +463,19 @@ func _footsteps(delta: float) -> void:
 	if _step_t >= stride:
 		_step_t = 0.0
 		_sfx("step", randf_range(0.9, 1.1), 0.5 if speed < 6.0 else 0.75)
+		if speed >= 6.0:
+			_spawn_dust()
+
+## A sprinting footstep kicks up a puff; walking keeps the boots quiet visually
+## as well, so the dust reads as effort rather than a constant haze.
+func _spawn_dust() -> void:
+	if dust_pool == null:
+		return
+	var puff: Node3D = dust_pool.acquire()
+	if puff == null:
+		return
+	puff.pool = dust_pool
+	puff.global_position = global_position + Vector3(randf_range(-0.12, 0.12), 0.04, randf_range(-0.12, 0.12))
 
 
 ## While attacking / casting / drinking the C++ motor is not running, so

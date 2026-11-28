@@ -2,6 +2,32 @@
 
 All notable, player-facing changes to Avalon II. Newest first.
 
+## Unreleased — sprint dust and a victory screen that works
+
+### Added
+- Sprinting now kicks up dust (`scripts/dust_puff.gd`, `scenes/dust_puff.tscn`):
+  each footstep while running raises a small cloud of three billboarded quads
+  that rise and fade in half a second. They come from a 12-node pool
+  (`dust_pool`), carry no physics and no lights, and walking leaves no dust.
+
+### Fixed
+- The victory screen reused the pause menu, so it read "Paused" and offered no
+  way to keep playing — on a phone the only exits were restart or nothing. It
+  now has its own title ("النصر") and an "أكمل الاستكشاف" button that closes the
+  banner and resumes the run with the boss still dead.
+- Winning left `game_over` set for the rest of the session, so a death after
+  the boss would never show "YOU DIED", never drop a bloodstain and never offer
+  a respawn. Continuing from the victory screen clears the flag.
+
+### Checks
+- Headless probes: dust (pool built, sprint steps raise puffs, pool never
+  exceeded, everything returns after fading, walking raises none, a puff is
+  three quads at the feet), victory flow (title, continue button, win kept,
+  later pause normal, death after the win still ends the run and drops one
+  bloodstain), plus the earlier loot, save/load, lock-on, stamina, bloodstain,
+  boss, projectile and 900-frame soak checks. All seven probes exit 0 with no
+  script errors.
+
 ## Unreleased — chest loot, save and bloodstain fixes
 
 ### Added

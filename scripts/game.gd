@@ -16,6 +16,7 @@ const EnemyScene := preload("res://scenes/enemy.tscn")
 const DamageScene := preload("res://scenes/damage_number.tscn")
 const ProjectileScene := preload("res://scenes/projectile.tscn")
 const DebrisScene := preload("res://scenes/debris.tscn")
+const DustScene := preload("res://scenes/dust_puff.tscn")
 
 ## Exponential fog density: ~5% of the scene is still visible at 3 / density metres.
 const FOG_DENSITY := 0.07
@@ -31,6 +32,7 @@ var enemy_pool: Node
 var label_pool: Node
 var proj_pool: Node
 var debris_pool: Node
+var dust_pool: Node
 var hitbox_pool: Node
 var reaper: Node
 var hit_ledger: Node
@@ -207,6 +209,11 @@ func _build_pooling() -> void:
 	add_child(debris_pool)
 	debris_pool.configure(DebrisScene, 9)
 
+	dust_pool = ClassDB.instantiate("NodePool")
+	dust_pool.name = "DustPool"
+	add_child(dust_pool)
+	dust_pool.configure(DustScene, 12)
+
 ## One pooled number per target per frame; hits were merged in C++.
 func _flush_hits() -> void:
 	_stream_t += get_process_delta_time()
@@ -281,9 +288,9 @@ func report_player_death() -> void:
 ## A dead player is lying on the floor with nothing to press: offer the way
 ## back instead of leaving them there. With bloodstain=true the menu also
 ## offers the walk back to the bonfire, keeping the dropped souls alive.
-func _show_restart(bloodstain := false) -> void:
+func _show_restart(bloodstain := false, victory := false) -> void:
 	if pause_panel == null:
-		call_deferred("_show_restart", bloodstain)
+		call_deferred("_show_restart", bloodstain, victory)
 		return
 	pause_panel.visible = true
 	get_tree().paused = true
@@ -292,8 +299,10 @@ func _show_restart(bloodstain := false) -> void:
 	for c in box.get_children():
 		if c.has_meta("resume"):
 			c.visible = false
+		elif c.has_meta("victory"):
+			c.visible = victory
 		elif c.has_meta("title"):
-			c.text = "لقد متّ" if bloodstain else "إيقاف مؤقت"
+			c.text = "لقد متّ" if bloodstain else ("النصر" if victory else "إيقاف مؤقت")
 		elif c.has_meta("return"):
 			has_return = true
 			c.visible = bloodstain
@@ -329,6 +338,8 @@ func _respawn() -> void:
 	for c in box.get_children():
 		if c.has_meta("resume"):
 			c.visible = true
+		elif c.has_meta("victory"):
+			c.visible = false
 		elif c.has_meta("return"):
 			c.visible = false
 		elif c.has_meta("title"):
@@ -353,7 +364,7 @@ func report_victory() -> void:
 	if quests != null:
 		quests.on_boss()
 	show_overlay("GREAT ENEMY FELLED", Color(0.75, 0.6, 0.2))
-	_show_restart()
+	_show_restart(false, true)
 
 func show_overlay(text: String, tint: Color) -> void:
 	overlay.color = Color(tint.r, tint.g, tint.b, 0.55)
@@ -923,6 +934,18 @@ func _build_pause_menu() -> void:
 	resume.set_meta("resume", true)
 	box.add_child(resume)
 
+	# Victory closes the win screen without a scene reload, so the cleared boss
+	# and the souls stay. Only shown from the win banner.
+	var cont := _menu_button("أكمل الاستكشاف", Color(0.3, 0.42, 0.32, 0.9), func() -> void:
+		# The win lives in boss_defeated; clearing game_over lets a later death
+		# still drop a bloodstain and open the death screen.
+		game_over = false
+		overlay.visible = false
+		_set_paused(false))
+	cont.set_meta("victory", true)
+	cont.visible = false
+	box.add_child(cont)
+
 	var restart := _menu_button("إعادة اللعب", Color(0.5, 0.22, 0.18, 0.9), func() -> void:
 		get_tree().paused = false
 		get_tree().reload_current_scene())
@@ -1081,6 +1104,13 @@ func _menu_button(text: String, color: Color, action: Callable) -> Button:
 func _set_paused(on: bool) -> void:
 	get_tree().paused = on
 	pause_panel.visible = on
+	if on and not game_over:
+		# A normal pause from gameplay: the win/death extras must not linger.
+		for c in pause_box.get_children():
+			if c.has_meta("victory"):
+				c.visible = false
+			elif c.has_meta("title"):
+				c.text = "إيقاف مؤقت"
 
 func _bar(ui: CanvasLayer, dyn: CanvasLayer, pos: Vector2, sz: Vector2, fill_color: Color) -> ColorRect:
 	var bg := ColorRect.new()
