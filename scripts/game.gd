@@ -77,6 +77,10 @@ const ENEMY_SPOTS := [
 ]
 
 func _ready() -> void:
+	# Interpolation is opt-in per subtree: only the player (and its camera) turns it
+	# back ON. Everything else here is moved from _process or tweens, which would
+	# fight the interpolator.
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_build_environment()
 	_build_pooling()
 	_build_arena()
