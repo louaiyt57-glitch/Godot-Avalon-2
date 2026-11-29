@@ -2,6 +2,33 @@
 
 All notable, player-facing changes to Avalon II. Newest first.
 
+## Unreleased — a lock-on aiming circle
+
+### Added
+- `scripts/lock_reticle.gd`: pressing LOCK draws a circle with four ticks and a
+  centre dot over the locked body, sized from its projected feet-to-head height
+  so a knight and a cyclops both read at a glance. Gold for a normal enemy, red
+  for an elite/boss.
+- The world-space ring over the head now clears the body: it uses the species
+  height (`enemy.height`, 1.7 for a knight, 3.66 for the cyclops) instead of a
+  fixed 2.1 m, and it is placed on the same frame the lock is taken.
+
+### Fixed
+- The reticle used to appear at the world origin for one frame on the first
+  lock, before the next physics tick placed it.
+- The first version's ground ring read as a band around a boss's waist, so it
+  is gone; the HUD circle replaces it.
+
+### Checks
+- `probe_lock`, 15 checks, `RESULT fails=0`: lock takes a target, the ring
+  clears the body, a big body lifts the marker, the ring follows the body, a
+  dead target drops the lock and hides everything, a second LOCK clears it, and
+  the HUD circle tracks and clears with the lock.
+- Regressions all `fails=0`: skills, pistol, stats, systems, death, soak, loot,
+  glitch, dust.
+- Rendered frame at 800×600: one red circle over the elite cyclops, centred on
+  the body, no overlap with the target bar.
+
 ## Unreleased — a skill tree over the sword, the pistol and sorcery
 
 ### Added

@@ -16,10 +16,6 @@ Nothing here has been done.
    souls for the first point, 2 843 for the twentieth, soft cap at 20, hard cap
    at 40. Worth a balance pass once the soul income per area is measured on a
    phone.
-5. **Build and publish v1.28.** The skill tree is committed but no APK was
-   built for it (the request did not ask for one). When it is: bump
-   `export_presets.cfg` to 1.28 / code 28, build, then
-   `gh release create v1.28-android build/avalon-2-v1.28.apk`.
-6. **Play-test the skill tree on a phone.** All checks ran headless: the
+5. **Play-test the lock-on circle and the skill tree on a phone.** All checks ran headless: the
    four-tab panel on a 390 px wide screen, the 50 px buy buttons at real DPI,
    and whether 24 rows scroll comfortably are unverified on hardware.

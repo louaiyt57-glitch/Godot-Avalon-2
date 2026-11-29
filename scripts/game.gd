@@ -15,6 +15,7 @@ const StatScript := preload("res://scripts/stats.gd")
 const StatPanelScript := preload("res://scripts/stat_panel.gd")
 const SkillScript := preload("res://scripts/skill_tree.gd")
 const SkillPanelScript := preload("res://scripts/skill_panel.gd")
+const ReticleScript := preload("res://scripts/lock_reticle.gd")
 
 const EnemyScene := preload("res://scenes/enemy.tscn")
 const DamageScene := preload("res://scenes/damage_number.tscn")
@@ -94,6 +95,7 @@ var boss_bar_bg: ColorRect
 var target_bar_bg: ColorRect
 var target_bar_fill: ColorRect
 var target_label: Label
+var lock_reticle
 var boss_bar_fill: ColorRect
 var boss_bar_title: Label
 var overlay: ColorRect
@@ -864,6 +866,8 @@ func _build_ui() -> void:
 	target_label.add_theme_color_override("font_color", Color(0.92, 0.86, 0.8))
 	target_label.visible = false
 	ui.add_child(target_label)
+	lock_reticle = ReticleScript.new()
+	ui.add_child(lock_reticle)
 
 	overlay = ColorRect.new()
 	overlay.color = Color(0, 0, 0, 0)
@@ -1277,10 +1281,14 @@ func _update_target_bar() -> void:
 	if player.get("locked_target") != null and is_instance_valid(player.get("locked_target")):
 		t = player.get("locked_target")
 	if t == null or not is_instance_valid(t) or not t.is_inside_tree() or float(t.get("hp")) <= 0.0:
+		if lock_reticle != null and lock_reticle.target != null:
+			lock_reticle.target = null
 		if target_bar_bg.visible:
 			target_bar_bg.visible = false
 			target_label.visible = false
 		return
+	if lock_reticle != null:
+		lock_reticle.target = t
 	var ratio := clampf(float(t.get("hp")) / maxf(float(t.get("max_hp")), 1.0), 0.0, 1.0)
 	if not target_bar_bg.visible:
 		target_bar_bg.visible = true

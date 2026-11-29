@@ -506,7 +506,8 @@ func _physics_process(delta: float) -> void:
 			lock_marker.visible = false
 	_process_camera(delta)
 	if lock_marker != null and locked_target != null and is_instance_valid(locked_target):
-		lock_marker.global_position = locked_target.global_position + Vector3.UP * 2.1
+		var h := _lock_height()
+		lock_marker.global_position = locked_target.global_position + Vector3.UP * (h + 0.35)
 		lock_marker.rotate_y(get_physics_process_delta_time() * 2.0)
 		var d := locked_target.global_position.distance_to(global_position)
 		if lock_mat != null:
@@ -516,6 +517,14 @@ func _physics_process(delta: float) -> void:
 				lock_mat.albedo_color = Color(0.95, 0.8, 0.25, 0.9)
 			else:
 				lock_mat.albedo_color = Color(0.95, 0.4, 0.3, 0.85)
+
+## Body height of the locked target (the bestiary sizes each species), so the
+## reticle clears a knight's head and sits on top of a cyclops.
+func _lock_height() -> float:
+	var h = null
+	if locked_target != null and is_instance_valid(locked_target):
+		h = locked_target.get("height")
+	return float(h) if h != null else 1.7
 
 ## Footsteps: the only steady sound in the game, so it is driven by distance
 ## travelled rather than a timer, and it stops the moment the body stops.
@@ -1086,21 +1095,27 @@ var lock_mat: StandardMaterial3D
 var _step_t := 0.0
 var blocked_at := 0
 
+## Lock cue in the world: a small ring over the target's head, sized by its
+## body height, that turns while the lock holds. The aiming circle itself is
+## drawn on the HUD (scripts/lock_reticle.gd).
 func _make_lock_marker() -> void:
 	lock_marker = Node3D.new()
-	var ring := MeshInstance3D.new()
-	var torus := TorusMesh.new()
-	torus.inner_radius = 0.32
-	torus.outer_radius = 0.42
-	ring.mesh = torus
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.albedo_color = Color(0.95, 0.75, 0.2, 0.9)
 	lock_mat = m
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+
+	var ring := MeshInstance3D.new()
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.32
+	torus.outer_radius = 0.42
+	ring.mesh = torus
 	ring.material_override = m
 	ring.rotation_degrees.x = 90
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	lock_marker.add_child(ring)
+
 	var host: Node = get_tree().current_scene if get_tree().current_scene != null else get_parent()
 	host.add_child(lock_marker)
 	lock_marker.visible = false
@@ -1131,9 +1146,12 @@ func _toggle_lock_on() -> void:
 			best_d = d
 			best = e
 	if best != null:
+		# place it now: the next physics tick would otherwise draw the ring at
+		# the world origin for one frame.
 		locked_target = best
+		var h := _lock_height()
+		lock_marker.global_position = best.global_position + Vector3.UP * (h + 0.35)
 		lock_marker.visible = true
-	locked_target = best
 
 func _process_camera(delta: float) -> void:
 	var target: Node3D = locked_target if locked_target != null and is_instance_valid(locked_target) else null
