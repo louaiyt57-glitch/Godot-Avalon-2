@@ -2,6 +2,48 @@
 
 All notable, player-facing changes to Avalon II. Newest first.
 
+## Unreleased — skeletons in the dungeon, a wyrm for a boss
+
+### Changed
+- The dungeon's opening enemies were animals (wolf, spider, rat, slime, boar,
+  hornet, croc, bat, leech) pulled from the bestiary and they stood still and
+  read as scenery. The nine spawn spots near the start are now the animated
+  KayKit skeletons and minions, so the first room is a fight that moves.
+- The boss model is the earth dragon (`assets/bestiary/earth-dragon-lowpoly__earthdragon.glb`),
+  4.6 m tall with its own idle loop, a wider capsule and an `OmniLight3D` aura
+  that glows before a swing and shifts colour per phase. Its name is now
+  **VHARAK, THE ASHEN WYRM**.
+- The training objective says "kill 3 skeletons" instead of "3 knights".
+
+### Fixed
+- The boss's health bar never moved. The fill is a `ColorRect` with its anchors
+  stretched over the full bar, so setting `size.x` was overwritten by the layout
+  every frame; it now sets `anchor_right` to the hp ratio (0.80 at 760/950).
+- The bar stayed on screen after a kill: the hide call lived in a branch that
+  only ran when the ratio changed, so the last frame kept it. It now hides in
+  `_on_boss_defeated` and is forced hidden in the HUD update.
+- Two per-frame script errors: the target bar read `species`/`elite` off the
+  boss (which has neither) and the lock reticle did the same. Both are
+  null-safe now, and anything in the `boss` group draws the reticle red.
+- A tween drove `transparency` on a `MeshInstance3D` in the boss script, which
+  that node does not have; it fades `albedo_color:a` instead.
+- The dungeon entrance was near-black: three extra torches around the spawn
+  cells, brighter and longer torch range, and a shadowless fill light on the
+  entrance. The spawn frame now reads the floor, the walls and the banners.
+- The FPS counter sat on top of the weapon line in the top-right corner; it
+  moved to its own row below it.
+
+### Checks
+- `probe_boss`, 14 checks, `RESULT fails=0`: 950 hp pool, entrance fill light
+  present, player on the floor, no animal bodies left in the dungeon, bar full
+  on engage, target line "BOSS 950 / 950", damage to 760 moves the bar to 0.80,
+  bar hides on death.
+- Regression, all `RESULT fails=0`: lock (15), glitch (15), soak (900 frames),
+  skills (49), stats (28), systems (24), death (12), loot (18), dust (12),
+  pistol (10).
+- Rendered frames at 960×600: the start room lit with skeletons on both sides,
+  and the wyrm standing in the arena with the boss bar full.
+
 ## Unreleased — a lock-on aiming circle
 
 ### Added

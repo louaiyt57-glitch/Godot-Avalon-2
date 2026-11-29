@@ -114,8 +114,13 @@ const ENEMY_SPOTS := [
 ]
 
 ## One bestiary species per spawn point: the dungeon is a mixed menagerie now.
+## The dungeon is a prison: its garrison is animated skeleton warriors and
+## minions (KayKit CC0 rigs with real attack/idle clips), heavies are the
+## one-eyed cyclops and the cthulhu bruiser. The old animal menagerie read as
+## frozen props at the start of the game.
 const SPECIES_SPOTS := [
-	"wolf", "spider", "rat", "slime", "boar", "hornet", "croc", "bat", "limule",
+	"skeleton", "minion", "skeleton", "cyclops", "minion",
+	"skeleton", "minion", "cthulhu", "skeleton",
 ]
 
 ## Out in the open world, a little further each time: bigger things live there.
@@ -379,6 +384,9 @@ func report_victory() -> void:
 		return
 	game_over = true
 	boss_defeated = true
+	# The victory overlay freezes the HUD update, so drop the bar here too.
+	boss_bar_bg.visible = false
+	boss_bar_title.visible = false
 	if quests != null:
 		quests.on_boss()
 	show_overlay("GREAT ENEMY FELLED", Color(0.75, 0.6, 0.2))
@@ -794,7 +802,7 @@ func _build_ui() -> void:
 	fps_label.anchor_left = 1.0
 	fps_label.anchor_right = 1.0
 	fps_label.offset_left = -150
-	fps_label.offset_top = 92
+	fps_label.offset_top = 130
 	fps_label.offset_right = -20
 	fps_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	fps_label.add_theme_font_size_override("font_size", 18)
@@ -821,7 +829,7 @@ func _build_ui() -> void:
 	boss_bar_fill.offset_bottom = -2
 	boss_bar_bg.add_child(boss_bar_fill)
 	boss_bar_title = Label.new()
-	boss_bar_title.text = "MORGOTH, HERALD OF THE ASH"
+	boss_bar_title.text = "VHARAK, THE ASHEN WYRM"
 	boss_bar_title.anchor_left = 0.22
 	boss_bar_title.anchor_right = 0.78
 	boss_bar_title.anchor_top = 1.0
@@ -1294,10 +1302,14 @@ func _update_target_bar() -> void:
 		target_bar_bg.visible = true
 		target_label.visible = true
 	target_bar_fill.anchor_right = ratio
-	var shown: String = String(t.get("species")).capitalize()
+	# The boss carries no species/elite fields; reading them raw threw on every
+	# frame the boss was the target, which killed the rest of this function.
+	var raw_species = t.get("species")
+	var shown: String = "BOSS" if t.is_in_group("boss") else str(raw_species).capitalize()
 	if shown == "":
 		shown = "ENEMY"
-	if bool(t.get("elite")):
+	var raw_elite = t.get("elite")
+	if raw_elite != null and bool(raw_elite):
 		shown = "ELITE " + shown
 	target_label.text = "%s  %d / %d" % [shown, int(t.get("hp")), int(t.get("max_hp"))]
 
@@ -1355,4 +1367,10 @@ func _update_hud(delta: float) -> void:
 		var b_ratio: float = clampf(boss.hp / boss.max_hp, 0.0, 1.0)
 		if absf(b_ratio - float(_hud_cache.get("boss", -1.0))) > 0.003:
 			_hud_cache["boss"] = b_ratio
-			boss_bar_fill.size.x = 876.0 * b_ratio
+			# anchor, not size: the fill is anchored to its parent, so a size
+			# written here is thrown away by the next layout pass and the bar
+			# never moved while the boss was being hit.
+			boss_bar_fill.anchor_right = b_ratio
+	if boss_defeated and boss_bar_bg.visible:
+		boss_bar_bg.visible = false
+		boss_bar_title.visible = false

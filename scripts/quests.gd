@@ -6,7 +6,7 @@ signal quest_completed(id: String)
 
 ## id, title, what to do; the first unfinished one is the active objective.
 const STEPS := [
-	{"id": "training", "title": "تدريب: اقضِ على 3 فرسان", "goal": 3},
+	{"id": "training", "title": "تدريب: اقضِ على 3 هياكل", "goal": 3},
 	{"id": "bonfire", "title": "استرح عند نار المخيم"},
 	{"id": "treasure", "title": "افتح صندوق الكنز في الغرفة الشرقية"},
 	{"id": "boss", "title": "اهزم الزعيم في الساحة الكبرى"},

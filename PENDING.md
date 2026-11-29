@@ -12,6 +12,14 @@ Nothing here has been done.
    are a first pass: 120 souls for the first stat point, 2 843 for the
    twentieth, soft cap at 20, hard cap at 40; skill nodes 300–1 200 souls.
    Worth a balance pass once the soul income per area is measured on a phone.
+3. **The new boss is untested against a real player.** `probe_boss` proves the
+   pool (950 hp), the bar and the model load; how the wyrm reads at phone size,
+   whether its bite reaches a rolling player and whether 4.6 m is too tall for
+   the arena's ceiling are for a play-test.
+4. **APK build + `v1.29-android` release.** Not built here: the export needs
+   the Android toolchain run and a release upload, which this run leaves to you.
 
 Shipped: `main` is at the lock-on circle commit, and `v1.28-android` is
-published with `build/avalon-2-v1.28.apk` (41,646,104 bytes, signed).
+published with `build/avalon-2-v1.28.apk` (41,646,104 bytes, signed). The
+skeleton/wyrm/dungeon work is committed on `chore/chest-loot-glitches` on this
+machine and is **not** in that APK.

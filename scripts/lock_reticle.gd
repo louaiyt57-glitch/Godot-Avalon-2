@@ -29,7 +29,11 @@ func _draw() -> void:
 	var top := cam.unproject_position(feet + Vector3.UP * h)
 	var bot := cam.unproject_position(feet)
 	var r := clampf(absf(bot.y - top.y) * 0.55, 22.0, 140.0)
-	var tint := Color(1.0, 0.36, 0.3, 0.95) if bool(target.get("elite")) else Color(0.96, 0.8, 0.28, 0.95)
+	# The boss carries no "elite" field: reading it raw threw every frame.
+	var raw_elite = target.get("elite")
+	var elite := raw_elite != null and bool(raw_elite)
+	var is_boss := target.is_in_group("boss")
+	var tint := Color(1.0, 0.36, 0.3, 0.95) if (elite or is_boss) else Color(0.96, 0.8, 0.28, 0.95)
 	draw_arc(mid, r, 0.0, TAU, 64, Color(0, 0, 0, 0.4), 5.0)
 	draw_arc(mid, r, 0.0, TAU, 64, tint, 2.5)
 	for i in 4:

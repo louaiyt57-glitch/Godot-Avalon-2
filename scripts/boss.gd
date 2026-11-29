@@ -1,5 +1,6 @@
 extends CharacterBody3D
-## Boss: Morgoth, Herald of the Ash — 3 phases, telegraphed combos, fire waves.
+## Boss: Vharak, the Ashen Wyrm — an ash dragon, 3 phases, telegraphed bites and
+## fire waves.
 
 signal engaged
 signal defeated
@@ -14,75 +15,39 @@ var state := "dormant"  # dormant, chase, windup, attack, recover, stagger, dead
 var state_time := 0.0
 var player: Node3D = null
 var model: Node3D
-var body_mat: StandardMaterial3D
+var aura: OmniLight3D
+var _aura_color := Color(1.0, 0.35, 0.1)
 var actor: Node3D = null
 var attack_pattern := 0
 
 func _ready() -> void:
 	add_to_group("enemies")
 	add_to_group("boss")
-	if ClassDB.class_exists("FootIk"):
-		# Boss gets foot planting too (player + boss only, enemies never do).
-		foot_ik = ClassDB.instantiate("FootIk")
-		foot_ik.name = "FootIk"
-		foot_ik.configure(0.9, 0.4, 12.0)
-		add_child(foot_ik)
 	collision_layer = Layers.ACTOR
 	collision_mask = Layers.WORLD | Layers.PLAYER
 	var shape := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
-	cap.radius = 1.1
-	cap.height = 3.6
+	cap.radius = 1.5
+	cap.height = 4.6
 	shape.shape = cap
-	shape.position.y = 1.8
+	shape.position.y = 2.3
 	add_child(shape)
 
 	model = Node3D.new()
 	add_child(model)
+	# A real wyrm model (CC0, Cethiel/earth-dragon pack) instead of the old
+	# humanoid skeleton: the boss reads as a different creature at first sight.
 	var vis := Node3D.new()
-	vis.set_script(preload("res://scripts/actor_model.gd"))
+	vis.set_script(preload("res://scripts/monster_model.gd"))
 	model.add_child(vis)
-	vis.build(Color(0.55, 0.22, 0.18), 2.1)
+	vis.build_from("res://assets/bestiary/earth-dragon-lowpoly__earthdragon.glb", 4.6)
 	actor = vis
-	body_mat = StandardMaterial3D.new()
-	body_mat.albedo_color = Color(0.30, 0.17, 0.15)
-	body_mat.roughness = 0.6
-	body_mat.metallic = 0.2
-	# A faint self-glow keeps the silhouette readable in the dark without
-	# turning him into a lamp; the wind-up flash overwrites it.
-	body_mat.emission_enabled = true
-	body_mat.emission = Color(0.20, 0.05, 0.03)
-	body_mat.emission_energy_multiplier = 0.7
-	# Without this the boss was a black silhouette in the new gloom (and the
-	# wind-up flash below had nothing to glow on).
-	for m in vis.find_children("*", "MeshInstance3D", true, false):
-		(m as MeshInstance3D).material_override = body_mat
+	if vis.ap != null and vis.ap.get_animation_list().size() == 1:
+		# The wyrm ships a single baked loop; play it so the body breathes.
+		vis.ap.get_animation(vis.ap.get_animation_list()[0]).loop_mode = Animation.LOOP_LINEAR
+		vis.ap.play(vis.ap.get_animation_list()[0])
 
-	var crown := MeshInstance3D.new()
-	var cm := BoxMesh.new()
-	cm.size = Vector3(1.4, 0.35, 1.4)
-	crown.mesh = cm
-	# Sit on the actual head. The KayKit body is skinned, so its mesh AABB says
-	# nothing about size; the head bone does. A fixed height left the crown
-	# floating at his waist.
-	var top := 3.7
-	for s in vis.find_children("*", "Skeleton3D", true, false):
-		var sk := s as Skeleton3D
-		for i in sk.get_bone_count():
-			if sk.get_bone_name(i).to_lower() == "head":
-				var world_head: Vector3 = sk.global_transform * sk.get_bone_global_pose(i).origin
-				top = model.to_local(world_head).y + 0.6
-				break
-	crown.position.y = top
-	var crown_mat := StandardMaterial3D.new()
-	crown_mat.albedo_color = Color(0.5, 0.15, 0.05)
-	crown_mat.emission_enabled = true
-	crown_mat.emission = Color(1.0, 0.3, 0.05)
-	crown_mat.emission_energy_multiplier = 2.0
-	crown.material_override = crown_mat
-	model.add_child(crown)
-
-	var aura := OmniLight3D.new()
+	aura = OmniLight3D.new()
 	aura.light_color = Color(1.0, 0.35, 0.1)
 	aura.omni_range = 10.5
 	aura.light_energy = 2.0
@@ -171,13 +136,13 @@ func _physics_process(delta: float) -> void:
 			state_time -= delta
 			velocity.x = 0
 			velocity.z = 0
-			body_mat.emission_enabled = true
-			body_mat.emission = Color(0.7, 0.12, 0.03)
-			body_mat.emission_energy_multiplier = 1.5 * (1.0 - state_time)
+			if aura != null:
+				aura.light_color = Color(1.0, 0.25, 0.06)
+				aura.light_energy = 2.0 + 9.0 * (1.0 - state_time)
 			if state_time <= 0.0:
-				# back to the standing glow, not fully off
-				body_mat.emission = Color(0.20, 0.05, 0.03)
-				body_mat.emission_energy_multiplier = 0.7
+				if aura != null:
+					aura.light_color = _aura_color
+					aura.light_energy = 2.0
 				state = "attack"
 				state_time = 0.35
 				_do_attack()
@@ -228,8 +193,11 @@ func _fire_wave() -> void:
 	ring.global_position = global_position + Vector3.UP
 	get_parent().add_child(ring)
 	var tw := ring.create_tween()
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	tw.tween_property(ring, "scale", Vector3.ONE * 5.0, 0.7)
-	tw.parallel().tween_property(ring, "transparency", 1.0, 0.7)
+	# MeshInstance3D has no "transparency" property (that tween errored every
+	# wave); fade the material's alpha instead.
+	tw.parallel().tween_property(m, "albedo_color:a", 0.0, 0.7)
 	tw.tween_callback(ring.queue_free)
 	if player != null and is_instance_valid(player):
 		if player.global_position.distance_to(global_position) < 9.0 and player.global_position.distance_to(global_position) > 1.5:
@@ -243,11 +211,11 @@ func _update_anim() -> void:
 		"chase":
 			actor.play("HumanArmature|Run" if speed > 1.5 else "HumanArmature|Walking", 0.2, 0.9)
 		"windup", "attack", "recover":
-			actor.play("HumanArmature|Run_swordAttack", 0.12, 0.85)
+			actor.play("bite", 0.12, 0.85)
 		"stagger":
-			actor.play("HumanArmature|Roll", 0.08, 1.0)
+			actor.play("hit", 0.08, 1.0)
 		_:
-			actor.play("HumanArmature|Idle", 0.25, 0.85)
+			actor.play("idle", 0.25, 0.85)
 
 func take_hit(dmg: float, from: Vector3) -> void:
 	if state == "dead":
@@ -264,7 +232,11 @@ func take_hit(dmg: float, from: Vector3) -> void:
 	if hp < max_hp * 0.33: new_phase = 3
 	if new_phase > phase:
 		phase = new_phase
-		body_mat.albedo_color = Color(0.2, 0.05, 0.03)
+		if aura != null:
+			# the wyrm heats up: the aura goes from ember to white-hot by phase 3
+			_aura_color = Color(1.0, 0.35, 0.1).lerp(Color(1.0, 0.75, 0.4), float(phase - 1) * 0.5)
+			aura.light_color = _aura_color
+			aura.light_energy = 2.0 + 1.2 * float(phase - 1)
 	var game := get_parent()
 	if hp <= 0.0:
 		state = "dead"

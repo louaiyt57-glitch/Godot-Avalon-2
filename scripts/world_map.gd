@@ -121,6 +121,22 @@ func _make_geometry() -> void:
 			Transform3D(Basis().rotated(Vector3.UP, PI), cell_world(cx, 3) + Vector3(0, 1.2, -1.7)))
 	_add(_room_at(9, 20), "props", "torch_lit", Transform3D(Basis(), cell_world(9, 20) + Vector3(0, 0.4, -1.7)))
 	_add(_room_at(13, 20), "props", "torch_lit", Transform3D(Basis(), cell_world(13, 20) + Vector3(0, 0.4, -1.7)))
+	# The entrance hall used to be pitch black around the player: two more lit
+	# torches flank the start, plus one behind it, so the first room reads.
+	for spot in [Vector3(10, 0, 20), Vector3(12, 0, 20), Vector3(11, 0, 21)]:
+		var cx := int(spot.x)
+		var cz := int(spot.z)
+		_add(_room_at(cx, cz), "props", "torch_lit", Transform3D(Basis(), cell_world(cx, cz) + Vector3(0, 0.4, 0.4)))
+	# A soft fill for the entrance hall: torches alone left the first room the
+	# player sees at nearly black, which read as a bug rather than mood.
+	var fill := OmniLight3D.new()
+	fill.name = "EntranceFill"
+	fill.position = cell_world(11, 20) + Vector3(0, 5.0, 0)
+	fill.omni_range = 30.0
+	fill.light_energy = 0.55
+	fill.light_color = Color(0.62, 0.68, 0.95)
+	fill.shadow_enabled = false
+	add_child(fill)
 	# treasure room on the east
 	var chest_room := _room_at(22, 16)
 	_add(chest_room, "props", "chest_gold", Transform3D(Basis().rotated(Vector3.UP, PI * 0.5), cell_world(22, 16)))
@@ -410,8 +426,8 @@ func _material_for(piece: String, mesh: Mesh) -> Material:
 func _add_torch_light(root: Node3D, xf: Transform3D) -> void:
 	var light := OmniLight3D.new()
 	light.position = xf.origin + Vector3(0, 0.4, 0)
-	light.omni_range = 7.5
-	light.light_energy = 1.25
+	light.omni_range = 9.0
+	light.light_energy = 1.9
 	light.light_color = Color(1.0, 0.72, 0.42)
 	light.shadow_enabled = false
 	light.distance_fade_enabled = true
