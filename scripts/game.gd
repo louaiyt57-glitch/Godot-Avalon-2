@@ -103,6 +103,20 @@ var overlay_label: Label
 var estus_label: Label
 var pause_panel: Control
 var ui_font: FontFile
+## Title screen state: the game holds still behind the menu until PLAY, and the
+## settings rows there mirror the pause menu's (same values, two places).
+var start_panel: Control
+var play_btn: Button
+var start_save_btn: Button
+var start_load_btn: Button
+var s_quality_btn: Button
+var s_fps_btn: Button
+var s_volume_btn: Button
+var s_fog_btn: Button
+var s_glow_btn: Button
+var s_shadow_btn: Button
+var s_enemy_btn: Button
+var started := false
 var boss_defeated := false
 func enemy_spots() -> Array:
 	return world_info.get("enemy_spots", [])
@@ -152,6 +166,12 @@ func _ready() -> void:
 	_build_vignette()
 	if Quality != null and player != null and player.camera != null:
 		Quality.bind(moon_light, player.camera, fog)
+	# Nothing moves until PLAY: the title screen is up and the tree is paused
+	# behind it. AVALON_AUTOPLAY=1 skips it for headless probes.
+	if OS.get_environment("AVALON_AUTOPLAY") != "":
+		_start_run()
+	else:
+		get_tree().paused = true
 
 ## Dark borders: one static texture over the whole screen, no per-frame cost and
 ## it ignores touch so it never swallows a tap meant for the controls.
@@ -891,6 +911,7 @@ func _build_ui() -> void:
 	overlay.add_child(overlay_label)
 
 	_build_pause_menu()
+	_build_start_menu()
 
 	# opening quest chain, drawn on the HUD under the stats
 	quests = Node.new()
@@ -957,7 +978,7 @@ func _build_pause_menu() -> void:
 	title.text = "إيقاف مؤقت"
 	title.set_meta("title", true)
 	title.add_theme_font_override("font", ui_font)
-	title.add_theme_font_size_override("font_size", 34)
+	title.add_theme_font_size_override("font_size", 44)
 	title.add_theme_color_override("font_color", Color(0.95, 0.88, 0.7))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
@@ -992,6 +1013,10 @@ func _build_pause_menu() -> void:
 		get_tree().reload_current_scene())
 	restart.set_meta("restart", true)
 	box.add_child(restart)
+
+	# Back to the title screen: PLAY there resumes this same run.
+	box.add_child(_menu_button("القائمة الرئيسية", Color(0.26, 0.26, 0.34, 0.9),
+		_open_start_menu))
 
 	# Graphics + battery settings (tiers change real settings, not just scale).
 	quality_btn = _menu_button("", Color(0.22, 0.26, 0.34, 0.9), func() -> void:
@@ -1060,6 +1085,154 @@ func _build_pause_menu() -> void:
 	Quality.tier_changed.connect(func(_t: int) -> void: _refresh_settings_buttons())
 	Quality.fps_lock_changed.connect(func(_f: int) -> void: _refresh_settings_buttons())
 	_refresh_settings_buttons()
+
+## Title screen. Everything a player needs before the first enemy sits here:
+## PLAY, continue from the last save, save, and every setting in one list. The
+## tree is paused behind it, so the dungeon does not fight you while you read.
+func _build_start_menu() -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "StartLayer"
+	layer.layer = 30
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(layer)
+
+	var bg := ColorRect.new()
+	bg.color = Color(0.02, 0.02, 0.03, 0.95)
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(bg)
+	start_panel = bg
+
+	# Scrolls on a phone in landscape, and keeps the column from stretching to
+	# the full width on a tablet: 620 px of content, centred.
+	var side := maxf(18.0, (get_viewport().get_visible_rect().size.x - 620.0) * 0.5)
+	var scroll := ScrollContainer.new()
+	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
+	scroll.offset_left = side
+	scroll.offset_top = 6
+	scroll.offset_right = -side
+	scroll.offset_bottom = -6
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	bg.add_child(scroll)
+
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_theme_constant_override("separation", 6)
+	scroll.add_child(box)
+
+	var title := Label.new()
+	title.text = "AVALON  II"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_override("font", ui_font)
+	title.add_theme_font_size_override("font_size", 34)
+	title.add_theme_color_override("font_color", Color(0.93, 0.78, 0.42))
+	box.add_child(title)
+
+	var sub := Label.new()
+	sub.text = "زنزانة الرمال · طريق التنين الرمادي"
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.add_theme_font_override("font", ui_font)
+	sub.add_theme_font_size_override("font_size", 15)
+	sub.add_theme_color_override("font_color", Color(0.68, 0.66, 0.62))
+	box.add_child(sub)
+
+	play_btn = _start_button(box, "PLAY — ابدأ اللعب", Color(0.46, 0.36, 0.12, 0.95), _start_run, 50, 26)
+	start_load_btn = _start_button(box, "متابعة آخر حفظ", Color(0.20, 0.26, 0.34, 0.92),
+		func() -> void:
+			if load_run():
+				_start_run()
+				_toast_line("تم تحميل الحفظ")
+			else:
+				_toast_line("لا يوجد حفظ"),
+		46, 21)
+	start_save_btn = _start_button(box, "حفظ اللعبة", Color(0.20, 0.30, 0.22, 0.92),
+		func() -> void:
+			if save_run():
+				_toast_line("تم حفظ اللعبة"),
+		46, 21)
+
+	var section := Label.new()
+	section.text = "الإعدادات"
+	section.add_theme_font_override("font", ui_font)
+	section.add_theme_font_size_override("font_size", 17)
+	section.add_theme_color_override("font_color", Color(0.62, 0.60, 0.56))
+	box.add_child(section)
+
+	# All seven settings on one two-column grid: four rows instead of seven,
+	# so the whole screen fits a landscape phone without scrolling.
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 6)
+	box.add_child(grid)
+	s_quality_btn = _start_button(grid, "", Color(0.22, 0.26, 0.34, 0.9),
+		func() -> void: Quality.cycle_tier(), 38, 18)
+	s_fps_btn = _start_button(grid, "", Color(0.22, 0.26, 0.34, 0.9),
+		func() -> void: Quality.cycle_fps_lock(), 38, 18)
+	s_volume_btn = _start_button(grid, "", Color(0.22, 0.26, 0.34, 0.9), _cycle_volume, 38, 18)
+	s_fog_btn = _start_button(grid, "", Color(0.20, 0.22, 0.30, 0.9),
+		func() -> void: _toggle_iso("fog"), 38, 18)
+	s_glow_btn = _start_button(grid, "", Color(0.20, 0.22, 0.30, 0.9),
+		func() -> void: _toggle_iso("glow"), 38, 18)
+	s_shadow_btn = _start_button(grid, "", Color(0.20, 0.22, 0.30, 0.9),
+		func() -> void: _toggle_iso("shadow"), 38, 18)
+	s_enemy_btn = _start_button(grid, "", Color(0.20, 0.22, 0.30, 0.9),
+		func() -> void: _toggle_iso("enemy"), 38, 18)
+
+	var hint := Label.new()
+	hint.text = "اسحب الشاشة لتدوير الكاميرا · LOCK يثبّت العدو · ROLL مراوغة"
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.add_theme_font_override("font", ui_font)
+	hint.add_theme_font_size_override("font_size", 13)
+	hint.add_theme_color_override("font_color", Color(0.55, 0.54, 0.50))
+	box.add_child(hint)
+
+	_refresh_start_buttons()
+	_refresh_settings_buttons()
+
+func _start_button(parent: Container, text: String, color: Color, action: Callable,
+		height: int = 52, font_size: int = 24) -> Button:
+	# Tighter padding than the pause menu: the title screen stacks nine rows.
+	var b := _menu_button(text, color, action, 6, height)
+	b.custom_minimum_size = Vector2(0, height)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.add_theme_font_size_override("font_size", font_size)
+	parent.add_child(b)
+	return b
+
+## PLAY: the only way out of the title screen into the world.
+func _start_run() -> void:
+	started = true
+	if start_panel != null:
+		start_panel.visible = false
+	if pause_panel != null:
+		pause_panel.visible = false
+	if overlay != null:
+		overlay.visible = false
+	get_tree().paused = false
+	_refresh_start_buttons()
+
+## Back to the title screen from the pause menu; the run keeps its state.
+func _open_start_menu() -> void:
+	if start_panel == null:
+		return
+	start_panel.visible = true
+	if pause_panel != null:
+		pause_panel.visible = false
+	if overlay != null:
+		overlay.visible = false
+	game_over = false
+	get_tree().paused = true
+	_refresh_start_buttons()
+	_refresh_settings_buttons()
+
+func _refresh_start_buttons() -> void:
+	if play_btn != null:
+		play_btn.text = "PLAY — أكمل اللعب" if started else "PLAY — ابدأ اللعب"
+	if start_save_btn != null:
+		start_save_btn.visible = started
+	if start_load_btn != null:
+		start_load_btn.visible = SaveGame.has_save()
 
 ## Souls buy stat points now: the menu button opens the level-up sheet where the
 ## player sees every value before and after, then pays what they confirm.
@@ -1184,33 +1357,50 @@ func _apply_enemy_iso() -> void:
 		n.process_mode = Node.PROCESS_MODE_INHERIT if iso_enemy else Node.PROCESS_MODE_DISABLED
 
 func _refresh_settings_buttons() -> void:
-	if quality_btn != null:
-		quality_btn.text = "الجودة: %s" % Quality.TIER_NAMES[Quality.tier]
-	if fps_btn != null:
-		fps_btn.text = "الإطارات: %s" % ("تلقائي" if Quality.fps_lock == 0 else "%d FPS" % Quality.fps_lock)
-	if volume_btn != null:
-		volume_btn.text = "الصوت: %d%%" % int(round((audio.volume if audio != null else 0.8) * 100.0))
+	# One text per setting, assigned to both copies: the pause menu and the
+	# title screen show the same value whichever one changed it.
+	var q_text := "الجودة: %s" % Quality.TIER_NAMES[Quality.tier]
+	var f_text := "الإطارات: %s" % ("تلقائي" if Quality.fps_lock == 0 else "%d FPS" % Quality.fps_lock)
+	var v_text := "الصوت: %d%%" % int(round((audio.volume if audio != null else 0.8) * 100.0))
+	var fog_text := "ضباب: %s" % ("مفعل" if iso_fog else "مغلق")
+	var glow_text := "توهج: %s" % ("مفعل" if iso_glow else "مغلق")
+	var shadow_text := "ظلال: %s" % ("مفعل" if iso_shadow else "مغلق")
+	var enemy_text := "أعداء: %s" % ("مفعل" if iso_enemy else "مغلق")
+	for b in [quality_btn, s_quality_btn]:
+		if b != null:
+			b.text = q_text
+	for b in [fps_btn, s_fps_btn]:
+		if b != null:
+			b.text = f_text
+	for b in [volume_btn, s_volume_btn]:
+		if b != null:
+			b.text = v_text
+	for b in [fog_btn, s_fog_btn]:
+		if b != null:
+			b.text = fog_text
+	for b in [glow_btn, s_glow_btn]:
+		if b != null:
+			b.text = glow_text
+	for b in [shadow_btn, s_shadow_btn]:
+		if b != null:
+			b.text = shadow_text
+	for b in [enemy_btn, s_enemy_btn]:
+		if b != null:
+			b.text = enemy_text
 	if upgrade_btn != null:
 		upgrade_btn.text = "ترقية +10 صحة — 200 روح" if souls >= 200 else "ترقية +10 صحة — تحتاج 200 روح (%d)" % souls
-	if fog_btn != null:
-		fog_btn.text = "ضباب: %s" % ("مفعل" if iso_fog else "مغلق")
-	if glow_btn != null:
-		glow_btn.text = "توهج: %s" % ("مفعل" if iso_glow else "مغلق")
-	if shadow_btn != null:
-		shadow_btn.text = "ظلال: %s" % ("مفعل" if iso_shadow else "مغلق")
-	if enemy_btn != null:
-		enemy_btn.text = "أعداء: %s" % ("مفعل" if iso_enemy else "مغلق")
 
-func _menu_button(text: String, color: Color, action: Callable) -> Button:
+func _menu_button(text: String, color: Color, action: Callable, pad: int = 14,
+		min_h: int = 54) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.add_theme_font_override("font", ui_font)
 	b.add_theme_font_size_override("font_size", 26)
-	b.custom_minimum_size = Vector2(0, 54)
+	b.custom_minimum_size = Vector2(0, min_h)
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = color
 	sb.set_corner_radius_all(14)
-	sb.set_content_margin_all(14)
+	sb.set_content_margin_all(pad)
 	b.add_theme_stylebox_override("normal", sb)
 	b.add_theme_stylebox_override("hover", sb)
 	b.add_theme_stylebox_override("pressed", sb)

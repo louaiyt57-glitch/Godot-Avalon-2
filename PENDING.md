@@ -8,6 +8,10 @@ Nothing here has been done.
    skill panel on a 390 px screen with 24 rows, the 50 px buy buttons, the
    lock-on circle over a moving boss, and the frame rate are unverified on
    hardware.
+   The title screen is the same story: its buttons are 38–50 px tall in the
+   960×540 layout, and whether that is a comfortable thumb target on a 6-inch
+   phone — and whether the two-column settings grid reads clearly in Arabic at
+   that size — can only be judged on the device.
 2. **Tuning review.** The numbers (`scripts/stats.gd`, `scripts/skill_tree.gd`)
    are a first pass: 120 souls for the first stat point, 2 843 for the
    twentieth, soft cap at 20, hard cap at 40; skill nodes 300–1 200 souls.

@@ -2,6 +2,38 @@
 
 All notable, player-facing changes to Avalon II. Newest first.
 
+## Unreleased — a title screen to start from
+
+### Added
+- `scripts/game.gd`, `_build_start_menu()`: the game now opens on a title
+  screen instead of dropping you into the dungeon mid-fight. It holds **PLAY**
+  (the only way into the world), **متابعة آخر حفظ** (continue the last save,
+  shown only when a save exists), **حفظ اللعبة** (save, shown once a run has
+  started) and every setting in one place: quality, frame lock, sound, fog,
+  glow, shadows and enemy visibility, on a two-column grid.
+- The pause menu has a **القائمة الرئيسية** row that returns to the title
+  screen; PLAY there resumes the same run.
+- The title screen pauses the tree, so the dungeon does not fight while you
+  read the menu. Headless probes skip it with `AVALON_AUTOPLAY=1`.
+
+### Changed
+- Settings text is built once and written to both menus, so changing quality,
+  frames or volume from either one updates the other.
+- `_menu_button` takes optional padding/min-height, which the title rows use to
+  fit nine rows in a landscape phone viewport.
+
+### Checks
+- `probe_menu`, 19 checks, `RESULT fails=0`: panel up and tree paused at boot,
+  PLAY present, all seven setting rows present, same text in both menus, a
+  volume change shows in both, PLAY unpauses and hides the panel, the label
+  turns into resume, the save row appears, save writes a file, the pause menu
+  returns to the title, load restores the run.
+- Regression after the change, `RESULT fails=0`: boss (14), lock (15),
+  glitch (15), soak (900 frames), skills (49), stats (28), systems (24),
+  death (12), loot (18), dust (12), pistol (10).
+- Rendered the menu at 960×540 and 800×380: all seven settings rows fit
+  without scrolling; only the one-line controls hint sits below the fold.
+
 ## Unreleased — skeletons in the dungeon, a wyrm for a boss
 
 ### Changed
