@@ -2,6 +2,40 @@
 
 All notable, player-facing changes to Avalon II. Newest first.
 
+## Unreleased — the spear and the bow are gone; a pistol takes their place
+
+### Changed
+- Weapon slot 1 is now a pistol and slot 2 is sorcery; the spear and the bow
+  were removed from the game (`scripts/player.gd`, `scripts/weapon_anims.gd`).
+  The HUD line, the touch weapon button and the keyboard shortcuts (1/2/3)
+  follow the new three-weapon set, and the weapon line moved to the top-right so
+  it no longer sits under the centred hint toast (`scripts/game.gd`,
+  `scripts/touch_ui.gd`).
+
+### Added
+- The pistol model is Kenney's Blaster Kit (CC0) at
+  `assets/weapons/blaster/pistol.glb`, scaled to ~0.3 m and held in the right
+  hand bone, with the grip painted gunmetal and a cyan cell that reads as
+  charged.
+- Two hand-authored clips, `Pistol_Raise` and `Pistol_Fire`, give the draw and
+  the recoil the CC0 libraries do not ship.
+- A light bolt leaves the muzzle at 95 m/s for 46 damage: a cyan emissive sphere
+  with a point light that carries into the dark map, plus a 60 ms muzzle flash
+  (one tip light and four crossed quads) built once and pooled across shots
+  (`scripts/player.gd`, `scripts/projectile.gd`).
+- A generated `pistol.wav` report in `assets/audio/`.
+
+### Checks
+- Headless probe, 12 checks, `RESULT fails=0`: three weapon models (sword,
+  pistol, book); slot 1 selects the pistol and only it is visible; the model has
+  geometry; a light attack enters `shoot`; the bolt damages an enemy 90 → 56;
+  the muzzle flash is one light plus four quads and is reused, not rebuilt.
+- Regression probes unchanged and green: systems, death, soak (900 frames),
+  needle, loot, enemy, glitch, dust — every one `fails=0`, exit 0.
+- Rendered frame under xvfb: the pistol sits in the right hand at believable
+  size, the flash lights the ground, and the weapon line no longer overlaps the
+  hint text.
+
 ## Unreleased — an objective needle that turns, and the lich actually being the lich
 
 ### Added

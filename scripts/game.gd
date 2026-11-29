@@ -756,8 +756,14 @@ func _build_ui() -> void:
 	ui.add_child(souls_label)
 
 	weapon_label = Label.new()
-	weapon_label.position = Vector2(24, 136)
-	weapon_label.text = "SWORD · SPEAR · BOW · SORCERY"
+	# top-right, under the pause button: the centred hint toast owns the middle row
+	weapon_label.anchor_left = 1.0
+	weapon_label.anchor_right = 1.0
+	weapon_label.offset_left = -280
+	weapon_label.offset_right = -24
+	weapon_label.offset_top = 104
+	weapon_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	weapon_label.text = "SWORD · PISTOL · SORCERY"
 	weapon_label.add_theme_font_size_override("font_size", 18)
 	weapon_label.add_theme_color_override("font_color", Color(0.75, 0.72, 0.65))
 	ui.add_child(weapon_label)

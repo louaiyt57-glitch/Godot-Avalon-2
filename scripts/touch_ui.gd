@@ -15,7 +15,7 @@ var cam_last := Vector2.ZERO
 
 const BTN := 74
 
-const WEAPON_LABELS := ["SWORD", "SPEAR", "BOW", "MAG"]
+const WEAPON_LABELS := ["SWORD", "PISTOL", "MAG"]
 
 var wpn_btn: Button
 var tp_btn: Button

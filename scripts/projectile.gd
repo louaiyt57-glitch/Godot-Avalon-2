@@ -18,6 +18,7 @@ var _shape: CollisionShape3D
 var _mi: MeshInstance3D
 var _mesh: SphereMesh
 var _mat: StandardMaterial3D
+var _light: OmniLight3D
 var _flying := false
 
 func _ensure_built() -> void:
@@ -39,6 +40,15 @@ func _ensure_built() -> void:
 	_mi.material_override = _mat
 	add_child(_mi)
 
+	# Bolts carry a small point light so they read on the dark map.
+	_light = OmniLight3D.new()
+	_light.light_color = Color(0.6, 0.9, 1.0)
+	_light.light_energy = 2.0
+	_light.omni_range = 3.0
+	_light.shadow_enabled = false
+	_light.visible = false
+	add_child(_light)
+
 	collision_layer = Layers.FX
 	collision_mask = Layers.WORLD | Layers.ACTOR
 	# No overlap detection at all: the shot is moved by raycast each step (see
@@ -57,10 +67,17 @@ func setup(d: float, s: float, color: Color, group: String, k: String) -> void:
 	target_group = group
 	kind = k
 	var r := 0.12 if kind == "arrow" else 0.28
+	if kind == "bolt":
+		r = 0.07
 	_mesh.radius = r
 	_mesh.height = r * 2.0
 	_mat.albedo_color = color
 	_mat.emission = color
+	_mat.emission_energy_multiplier = 6.0 if kind == "bolt" else 2.0
+	# Energy bolts carry their own light so they read on a dark map.
+	if _light != null:
+		_light.visible = kind == "bolt"
+		_light.light_color = color
 	_flying = true
 
 func on_pool_acquire() -> void:

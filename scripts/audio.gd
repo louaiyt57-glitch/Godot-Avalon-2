@@ -8,6 +8,7 @@ const CLIPS := {
 	"hit": "res://assets/audio/hit.wav",
 	"hit_heavy": "res://assets/audio/hit_heavy.wav",
 	"bow": "res://assets/audio/bow.wav",
+	"pistol": "res://assets/audio/pistol.wav",
 	"magic": "res://assets/audio/magic.wav",
 	"step": "res://assets/audio/step.wav",
 	"death": "res://assets/audio/death.wav",

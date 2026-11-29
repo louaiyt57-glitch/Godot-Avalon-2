@@ -1,6 +1,6 @@
 extends Node
-## Hand-authored weapon clips for poses the CC0 libraries do not ship: bow
-## draw/release, spear thrust/sweep and spell charge/release.
+## Hand-authored weapon clips for poses the CC0 libraries do not ship: pistol
+## raise/fire (recoil) and spell charge/release.
 ##
 ## These are real rotation keys on the mannequin's own bones (the DEF- spine and
 ## arm chain), installed into the AnimationPlayer at load time, so they blend
@@ -18,45 +18,25 @@ const HEAD := "DEF-head"
 
 ## name: {length, bones: {bone: [[time, Vector3 degrees], ...]}}
 const CLIPS := {
-	"Bow_Draw": {
-		"length": 0.55,
+	"Pistol_Raise": {
+		"length": 0.22,
 		"bones": {
-			SPINE3: [[0.0, Vector3(0, 0, 0)], [0.3, Vector3(-4, -14, 0)], [0.55, Vector3(-6, -16, 0)]],
-			ARM_L: [[0.0, Vector3(0, 0, 0)], [0.28, Vector3(-6, -70, -8)], [0.55, Vector3(-8, -74, -8)]],
-			FOREARM_L: [[0.0, Vector3(0, 0, 0)], [0.28, Vector3(0, -18, 0)], [0.55, Vector3(0, -20, 0)]],
-			ARM_R: [[0.0, Vector3(0, 0, 0)], [0.3, Vector3(10, 34, 18)], [0.55, Vector3(12, 44, 22)]],
-			FOREARM_R: [[0.0, Vector3(0, 0, 0)], [0.3, Vector3(0, 84, 0)], [0.55, Vector3(0, 96, 0)]],
-			HEAD: [[0.0, Vector3(0, 0, 0)], [0.4, Vector3(0, -10, 0)], [0.55, Vector3(0, -12, 0)]],
+			SPINE3: [[0.0, Vector3(0, 0, 0)], [0.14, Vector3(-3, -6, 0)], [0.22, Vector3(-4, -8, 0)]],
+			ARM_R: [[0.0, Vector3(0, 0, 0)], [0.22, Vector3(-64, 8, 92)]],
+			FOREARM_R: [[0.0, Vector3(0, 0, 0)], [0.22, Vector3(0, 6, 0)]],
+			HAND_R: [[0.0, Vector3(0, 0, 0)], [0.22, Vector3(0, 0, -6)]],
+			HEAD: [[0.0, Vector3(0, 0, 0)], [0.22, Vector3(0, -6, 0)]],
 		},
 	},
-	"Bow_Release": {
-		"length": 0.30,
+	"Pistol_Fire": {
+		"length": 0.34,
 		"bones": {
-			SPINE3: [[0.0, Vector3(-6, -16, 0)], [0.1, Vector3(-10, -8, 0)], [0.3, Vector3(0, 0, 0)]],
-			ARM_L: [[0.0, Vector3(-8, -74, -8)], [0.1, Vector3(-10, -80, -6)], [0.3, Vector3(0, 0, 0)]],
-			ARM_R: [[0.0, Vector3(12, 44, 22)], [0.08, Vector3(6, 62, 30)], [0.3, Vector3(0, 0, 0)]],
-			FOREARM_R: [[0.0, Vector3(0, 96, 0)], [0.08, Vector3(0, 12, 0)], [0.3, Vector3(0, 0, 0)]],
-		},
-	},
-	"Spear_Thrust_A": {
-		"length": 0.42,
-		"bones": {
-			SPINE2: [[0.0, Vector3(0, 0, 0)], [0.14, Vector3(0, 18, 0)], [0.24, Vector3(0, -20, 0)], [0.42, Vector3(0, 0, 0)]],
-			SPINE3: [[0.0, Vector3(0, 0, 0)], [0.14, Vector3(4, 16, 0)], [0.24, Vector3(-8, -14, 0)], [0.42, Vector3(0, 0, 0)]],
-			ARM_R: [[0.0, Vector3(0, 0, 0)], [0.14, Vector3(0, 40, 40)], [0.24, Vector3(0, -20, 78)], [0.42, Vector3(0, 0, 0)]],
-			FOREARM_R: [[0.0, Vector3(0, 0, 0)], [0.14, Vector3(0, 72, 0)], [0.24, Vector3(0, 6, 0)], [0.42, Vector3(0, 0, 0)]],
-			ARM_L: [[0.0, Vector3(0, 0, 0)], [0.14, Vector3(0, -34, -20)], [0.24, Vector3(0, -46, -14)], [0.42, Vector3(0, 0, 0)]],
-			HAND_R: [[0.0, Vector3(0, 0, 0)], [0.24, Vector3(0, 0, -18)], [0.42, Vector3(0, 0, 0)]],
-		},
-	},
-	"Spear_Sweep": {
-		"length": 0.55,
-		"bones": {
-			SPINE2: [[0.0, Vector3(0, 0, 0)], [0.18, Vector3(0, 34, 0)], [0.4, Vector3(0, -34, 0)], [0.55, Vector3(0, 0, 0)]],
-			SPINE3: [[0.0, Vector3(0, 0, 0)], [0.18, Vector3(-6, 26, 0)], [0.4, Vector3(6, -26, 0)], [0.55, Vector3(0, 0, 0)]],
-			ARM_R: [[0.0, Vector3(0, 0, 0)], [0.18, Vector3(0, 46, 54)], [0.4, Vector3(0, -38, 40)], [0.55, Vector3(0, 0, 0)]],
-			FOREARM_R: [[0.0, Vector3(0, 0, 0)], [0.18, Vector3(0, 44, 0)], [0.4, Vector3(0, 20, 0)], [0.55, Vector3(0, 0, 0)]],
-			ARM_L: [[0.0, Vector3(0, 0, 0)], [0.18, Vector3(0, -30, -26)], [0.4, Vector3(0, -8, -30)], [0.55, Vector3(0, 0, 0)]],
+			SPINE2: [[0.0, Vector3(0, 0, 0)], [0.09, Vector3(-6, 0, 0)], [0.34, Vector3(0, 0, 0)]],
+			SPINE3: [[0.0, Vector3(-4, -8, 0)], [0.09, Vector3(6, -10, 0)], [0.2, Vector3(-2, -7, 0)], [0.34, Vector3(0, 0, 0)]],
+			ARM_R: [[0.0, Vector3(-64, 8, 92)], [0.06, Vector3(-46, 8, 104)], [0.16, Vector3(-70, 8, 88)], [0.34, Vector3(0, 0, 0)]],
+			FOREARM_R: [[0.0, Vector3(0, 6, 0)], [0.06, Vector3(0, -10, 0)], [0.2, Vector3(0, 4, 0)], [0.34, Vector3(0, 0, 0)]],
+			HAND_R: [[0.0, Vector3(0, 0, -6)], [0.06, Vector3(-14, 0, -6)], [0.2, Vector3(0, 0, -4)], [0.34, Vector3(0, 0, 0)]],
+			HEAD: [[0.0, Vector3(0, -6, 0)], [0.09, Vector3(-4, -8, 0)], [0.34, Vector3(0, 0, 0)]],
 		},
 	},
 	"Cast_Charge": {

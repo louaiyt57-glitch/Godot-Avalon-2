@@ -23,7 +23,7 @@ const CAST_STAMINA := 4.0
 const HITSTOP_LIGHT := 0.05
 const HITSTOP_HEAVY := 0.08
 
-const WEAPON_NAMES := ["SWORD", "SPEAR", "BOW", "SORCERY"]
+const WEAPON_NAMES := ["SWORD", "PISTOL", "SORCERY"]
 const WeaponAnims := preload("res://scripts/weapon_anims.gd")
 
 var max_hp := 120.0
@@ -74,9 +74,11 @@ var foot_ik: Node = null
 const MODEL_BASE_Y := 0.05
 var weapon_tip: Marker3D
 var sword_mesh: MeshInstance3D
-var spear_mesh: MeshInstance3D
-var bow_mesh: MeshInstance3D
 var staff_mesh: MeshInstance3D
+var pistol_cell: MeshInstance3D
+var muzzle_light: OmniLight3D
+var muzzle_flash_fx: Array[Node3D] = []
+var muzzle_t := 0.0
 var attack_armed := false
 var souls_pending := 0
 
@@ -237,43 +239,32 @@ var hand_slot: BoneAttachment3D = null
 func _setup_weapons() -> void:
 	var paths := [
 		"res://assets/weapons/Sword_Big.glb",
-		"res://assets/weapons/Spear.glb",
-		"res://assets/weapons/Bow_Wooden.glb",
+		"res://assets/weapons/blaster/pistol.glb",
 		"res://assets/weapons/Book1_Open.glb",
 	]
 	# local grip transform per weapon: position, rotation (deg), scale.
-	# Bow lives in the LEFT hand (drawn with the right); the rest in the right.
 	# The source meshes are authored ~5.7 m tall, so the scales are tiny on
-	# purpose: they bring a sword to ~1.1 m, a spear to ~2.0 m and a bow to
-	# ~1.1 m, i.e. believable next to a 1.8 m character.
+	# purpose: they bring a sword to ~1.1 m and the pistol to ~0.3 m, i.e.
+	# believable next to a 1.8 m character.
 	var fits := [
 		[Vector3(0, 0.14, 0), Vector3(25, 0, 0), 0.20],
-		[Vector3(0, 0.42, 0), Vector3(0, 0, 0), 0.235],
-		[Vector3(0, 0.02, 0.04), Vector3(0, 90, 8), 0.20],
+		[Vector3(0.04, 0.02, -0.02), Vector3(-90, 0, 0), 0.55],
 		[Vector3(0.08, 0.06, -0.10), Vector3(-70, 0, 0), 0.32],
 	]
 	var hand_bone := "J_Bip_R_Hand"
-	var left_hand_bone := "J_Bip_L_Hand"
 	var u1_root: Node3D = model.get_child(0)
 	var skel: Skeleton3D = u1_root.find_child("Skeleton3D", true, false)
-	var parents: Array[Node3D] = [u1_root, u1_root, u1_root, u1_root]
+	var parents: Array[Node3D] = [u1_root, u1_root, u1_root]
 	if skel != null:
 		if skel.find_bone(hand_bone) < 0:
 			hand_bone = "DEF-hand.R"  # fallback mannequin rig
-			left_hand_bone = "DEF-hand.L"
-		if skel.find_bone(left_hand_bone) < 0:
-			left_hand_bone = hand_bone
 		hand_slot = BoneAttachment3D.new()
 		hand_slot.bone_name = hand_bone
 		skel.add_child(hand_slot)
-		var left_slot := BoneAttachment3D.new()
-		left_slot.bone_name = left_hand_bone
-		skel.add_child(left_slot)
-		# weapon order: sword, spear, bow, spellbook
+		# weapon order: sword, pistol, spellbook — all in the right hand
 		parents[0] = hand_slot
 		parents[1] = hand_slot
-		parents[2] = left_slot
-		parents[3] = hand_slot
+		parents[2] = hand_slot
 	for i in paths.size():
 		var ps: PackedScene = load(paths[i])
 		var node: Node3D = ps.instantiate() if ps != null else null
@@ -290,7 +281,7 @@ func _setup_weapons() -> void:
 		parents[i].add_child(node)
 		weapon_models.append(node)
 		# spellbook: glowing pages for a magical look
-		if i == 3:
+		if i == 2:
 			for m in node.find_children("*", "MeshInstance3D", true, false):
 				var mat := StandardMaterial3D.new()
 				mat.albedo_color = Color(0.5, 0.35, 0.8)
@@ -298,6 +289,27 @@ func _setup_weapons() -> void:
 				mat.emission = Color(0.6, 0.3, 1.0)
 				mat.emission_energy_multiplier = 1.6
 				(m as MeshInstance3D).material_override = mat
+		# pistol: gunmetal body with a charged cyan energy cell in the frame
+		if i == 1:
+			for m in node.find_children("*", "MeshInstance3D", true, false):
+				var mat := StandardMaterial3D.new()
+				mat.albedo_color = Color(0.34, 0.37, 0.43)
+				mat.metallic = 0.85
+				mat.roughness = 0.35
+				(m as MeshInstance3D).material_override = mat
+			var cell := MeshInstance3D.new()
+			var cell_mesh := BoxMesh.new()
+			cell_mesh.size = Vector3(0.10, 0.10, 0.18)
+			cell.mesh = cell_mesh
+			cell.position = Vector3(0.0, 0.11, 0.0)
+			var cell_mat := StandardMaterial3D.new()
+			cell_mat.albedo_color = Color(0.45, 0.9, 1.0)
+			cell_mat.emission_enabled = true
+			cell_mat.emission = Color(0.35, 0.85, 1.0)
+			cell_mat.emission_energy_multiplier = 3.0
+			cell.material_override = cell_mat
+			node.add_child(cell)
+			pistol_cell = cell
 
 func _weapon_mesh(pos: Vector3, sz: Vector3, color: Color, metal: float) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
@@ -403,7 +415,6 @@ func _physics_process(delta: float) -> void:
 	if Input.is_key_pressed(KEY_1): _select_weapon(0)
 	elif Input.is_key_pressed(KEY_2): _select_weapon(1)
 	elif Input.is_key_pressed(KEY_3): _select_weapon(2)
-	elif Input.is_key_pressed(KEY_4): _select_weapon(3)
 	if Input.is_key_pressed(KEY_Q) and state == "move":
 		_toggle_lock_on()
 
@@ -417,7 +428,7 @@ func _physics_process(delta: float) -> void:
 		"tp":
 			_tp_state(delta)
 			move_and_slide()
-		"attack", "bow", "cast":
+		"attack", "shoot", "cast":
 			state_time -= delta
 			if attack_armed and state_time < _armed_at:
 				attack_armed = false
@@ -534,7 +545,7 @@ func _flush_buffer() -> void:
 			_start_attack(false)
 		"heavy":
 			_start_attack(true)
-		"bow":
+		"shoot":
 			_start_attack(false)
 		"cast":
 			_start_attack(false)
@@ -605,6 +616,13 @@ func _update_locomotion(planar: float) -> void:
 ## Per-frame (not per physics tick) visual polish: lean the rig into the run.
 ## The body keeps moving at the physics rate; only the look is smoothed here.
 func _process(delta: float) -> void:
+	if muzzle_t > 0.0:
+		muzzle_t -= delta
+		if muzzle_t <= 0.0:
+			if muzzle_light != null:
+				muzzle_light.visible = false
+			for q in muzzle_flash_fx:
+				q.visible = false
 	if rig_root == null:
 		return
 	var target := 0.0
@@ -729,10 +747,6 @@ func _drink() -> void:
 
 func _start_attack(heavy: bool) -> bool:
 	if weapon == 2:
-		if not combat.try_spend_focus(BOW_FOCUS, BOW_STAMINA):
-			blocked_at = Time.get_ticks_msec()
-			return false
-	elif weapon == 3:
 		if not combat.try_spend_focus(CAST_FOCUS, CAST_STAMINA):
 			blocked_at = Time.get_ticks_msec()
 			return false
@@ -741,13 +755,13 @@ func _start_attack(heavy: bool) -> bool:
 		return false
 	attack_heavy = heavy
 	attack_armed = true
-	if weapon == 2:
-		state = "bow"
-		_sfx("bow", randf_range(0.96, 1.05))
-		state_time = 0.55
-		_armed_at = 0.3
-		_play("Bow_Draw", 0.12, 1.0)
-	elif weapon == 3:
+	if weapon == 1:
+		state = "shoot"
+		_sfx("pistol", randf_range(0.96, 1.05))
+		state_time = 0.34
+		_armed_at = 0.09
+		_play("Pistol_Fire", 0.03, 1.0)
+	elif weapon == 2:
 		state = "cast"
 		_sfx("magic", randf_range(0.96, 1.05))
 		state_time = 0.7
@@ -759,13 +773,7 @@ func _start_attack(heavy: bool) -> bool:
 		state_time = 0.5 if heavy else 0.38
 		_armed_at = state_time * 0.45
 		_attack_assist(heavy)
-		if weapon == 1:
-			combo_step = (combo_step + 1) % 2
-			if heavy:
-				_play("Spear_Sweep", 0.06, 1.05)
-			else:
-				_play("Spear_Thrust_A", 0.05, 1.15 if combo_step == 0 else 1.35)
-		elif heavy:
+		if heavy:
 			_play("Sword_Dash_RM", 0.05, 1.1)
 		else:
 			combo_step = (combo_step + 1) % 3
@@ -783,15 +791,12 @@ func _do_weapon_effect() -> void:
 		_melee_hit(2.1, dmg)
 		_swing_fx(Color(0.9, 0.92, 1.0))
 	elif weapon == 1:
-		_melee_hit(3.1, 52.0 if attack_heavy else 42.0)
-		_swing_fx(Color(0.9, 0.85, 0.7))
-	elif weapon == 2:
-		_play("Bow_Release", 0.03, 1.2)
-		_shoot("arrow", 30.0, 34.0, Color(0.85, 0.8, 0.6))
+		_muzzle_flash()
+		_shoot("bolt", 46.0 if attack_heavy else 34.0, 95.0, Color(0.55, 0.88, 1.0))
 		var fx: Node = get_parent().get("fx")
 		if fx != null:
-			fx.sparks(weapon_tip.global_position, Color(0.95, 0.85, 0.55), 5)
-	elif weapon == 3:
+			fx.sparks(weapon_tip.global_position, Color(0.6, 0.9, 1.0), 4)
+	elif weapon == 2:
 		_play("Cast_Release", 0.04, 1.3)
 		cast_fx(weapon_tip.global_position, Color(1.0, 0.5, 0.15))
 		_shoot("fireball", 46.0, 20.0, Color(1.0, 0.45, 0.1))
@@ -889,6 +894,32 @@ func _emissive(color: Color) -> StandardMaterial3D:
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.albedo_color.a = 0.6
 	return m
+
+## Muzzle flash: a cyan tip light plus four crossed quads, alive for 60 ms.
+## Built once on the first shot, then only toggled visible — no allocation per shot.
+func _muzzle_flash() -> void:
+	if muzzle_light == null:
+		muzzle_light = OmniLight3D.new()
+		muzzle_light.light_color = Color(0.55, 0.88, 1.0)
+		muzzle_light.light_energy = 3.2
+		muzzle_light.omni_range = 4.0
+		muzzle_light.shadow_enabled = false
+		weapon_tip.add_child(muzzle_light)
+		var mat := _emissive(Color(0.6, 0.9, 1.0))
+		mat.emission_energy_multiplier = 5.0
+		for i in 4:
+			var q := MeshInstance3D.new()
+			var pm := QuadMesh.new()
+			pm.size = Vector2(0.22, 0.22)
+			q.mesh = pm
+			q.material_override = mat
+			q.rotation.z = i * PI / 4.0
+			weapon_tip.add_child(q)
+			muzzle_flash_fx.append(q)
+	muzzle_light.visible = true
+	for q in muzzle_flash_fx:
+		q.visible = true
+	muzzle_t = 0.06
 
 func _shoot(kind: String, dmg: float, speed: float, color: Color) -> void:
 	var game := get_parent()
