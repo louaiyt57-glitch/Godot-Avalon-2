@@ -20,10 +20,12 @@ static func save_game(game: Node) -> bool:
 	if p == null:
 		return false
 	var q: Node = game.get("quests")
+	var sheet: RefCounted = game.get("stats")
 	var data := {
 		"version": VERSION,
 		"souls": int(game.get("souls")),
 		"upgrades": int(game.get("upgrades")),
+		"stats": sheet.to_dict() if sheet != null else {},
 		"pos": [p.global_position.x, p.global_position.y, p.global_position.z],
 		"hp": float(p.get("hp")),
 		"max_hp": float(p.get("max_hp")),
@@ -62,8 +64,18 @@ static func load_game(game: Node) -> bool:
 	var pos: Array = data.get("pos", [])
 	if pos.size() == 3:
 		p.global_position = Vector3(float(pos[0]), float(pos[1]), float(pos[2]))
+	# Stats first: the sheet decides max HP/stamina/focus, and the saved bar
+	# values are only meaningful once the caps are in place.
+	var sheet: RefCounted = game.get("stats")
+	var saved_stats = data.get("stats", {})
+	if sheet != null and saved_stats is Dictionary and not (saved_stats as Dictionary).is_empty():
+		sheet.from_dict(saved_stats)
+	game.set("upgrades", int(data.get("upgrades", 0)))
+	if p.has_method("refresh_stats") and sheet != null:
+		p.set("bonus_hp", 10.0 * int(data.get("upgrades", 0)))
+		p.bind_stats(sheet)
 	if p.has_method("set"):
-		var mhp := float(data.get("max_hp", p.get("max_hp")))
+		var mhp := float(p.get("max_hp")) if sheet != null else float(data.get("max_hp", p.get("max_hp")))
 		p.set("max_hp", mhp)
 		p.set("hp", minf(float(data.get("hp", mhp)), mhp))
 		p.set("stamina", float(data.get("stamina", p.get("max_stamina"))))

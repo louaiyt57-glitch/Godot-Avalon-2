@@ -34,6 +34,8 @@ private:
 	double yaw = 0.0;
 	double pitch = 0.0;
 	double shake = 0.0;
+	// Agility from the stat sheet: 1.0 is the untrained walk/sprint speed.
+	double speed_scale = 1.0;
 
 protected:
 	static void _bind_methods();
@@ -58,6 +60,8 @@ public:
 	double get_yaw() const;
 	double get_pitch() const;
 	void set_yaw(double p_yaw);
+	void set_speed_scale(double p_scale);
+	double get_speed_scale() const;
 };
 
 } // namespace avalon

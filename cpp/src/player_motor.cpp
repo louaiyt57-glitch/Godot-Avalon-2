@@ -29,6 +29,8 @@ void PlayerMotor::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("add_camera_delta", "dx", "dy", "sens"), &PlayerMotor::add_camera_delta);
 	ClassDB::bind_method(D_METHOD("face_toward", "target_pos"), &PlayerMotor::face_toward);
 	ClassDB::bind_method(D_METHOD("face_velocity"), &PlayerMotor::face_velocity);
+	ClassDB::bind_method(D_METHOD("set_speed_scale", "scale"), &PlayerMotor::set_speed_scale);
+	ClassDB::bind_method(D_METHOD("get_speed_scale"), &PlayerMotor::get_speed_scale);
 	ClassDB::bind_method(D_METHOD("get_yaw"), &PlayerMotor::get_yaw);
 	ClassDB::bind_method(D_METHOD("get_pitch"), &PlayerMotor::get_pitch);
 	ClassDB::bind_method(D_METHOD("set_yaw", "yaw"), &PlayerMotor::set_yaw);
@@ -60,7 +62,7 @@ double PlayerMotor::tick(double delta, const Vector2 &input, bool sprinting, Nod
 	}
 	const double accel = on_floor ? ACCEL_GROUND : ACCEL_AIR;
 
-	const double speed = sprinting ? SPRINT_SPEED : WALK_SPEED;
+	const double speed = (sprinting ? SPRINT_SPEED : WALK_SPEED) * speed_scale;
 	Vector3 dir = Vector3(0, 0, 0);
 	if (input.length_squared() > 0.0) {
 		dir = basis_yaw_vector(input);
@@ -188,6 +190,14 @@ double PlayerMotor::get_pitch() const {
 
 void PlayerMotor::set_yaw(double p_yaw) {
 	yaw = p_yaw;
+}
+
+void PlayerMotor::set_speed_scale(double p_scale) {
+	speed_scale = CLAMP(p_scale, 0.5, 2.0);
+}
+
+double PlayerMotor::get_speed_scale() const {
+	return speed_scale;
 }
 
 } // namespace avalon

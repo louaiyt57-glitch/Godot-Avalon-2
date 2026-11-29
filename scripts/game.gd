@@ -11,6 +11,8 @@ const OpenWorldScript := preload("res://scripts/open_world.gd")
 const BiomeBuild := preload("res://scripts/biome_build.gd")
 const QuestScript := preload("res://scripts/quests.gd")
 const LootScript := preload("res://scripts/loot.gd")
+const StatScript := preload("res://scripts/stats.gd")
+const StatPanelScript := preload("res://scripts/stat_panel.gd")
 
 const EnemyScene := preload("res://scenes/enemy.tscn")
 const DamageScene := preload("res://scenes/damage_number.tscn")
@@ -27,6 +29,9 @@ var souls: int = 0
 var loot_rng := RandomNumberGenerator.new()
 var city_entered := false
 var upgrades := 0
+## Character sheet: six stats, the soul cost curve and the update panel.
+var stats: RefCounted
+var stat_panel: Control
 var world_info: Dictionary = {}
 ## Anchors the objective needle points at; filled when the biomes are built.
 var lich_pos := Vector3(120.0, 0.0, 0.0)
@@ -118,6 +123,7 @@ func _ready() -> void:
 	# fight the interpolator.
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	loot_rng.randomize()
+	stats = StatScript.new()
 	_build_environment()
 	_build_pooling()
 	_build_arena()
@@ -549,6 +555,9 @@ func _spawn_player() -> void:
 	probe_light.position = Vector3(0, 1.0, 0)
 	player.add_child(probe_light)
 	player.died.connect(report_player_death)
+	if stats != null:
+		player.bonus_hp = 10.0 * upgrades
+		player.bind_stats(stats)
 	if open_world != null:
 		open_world.setup(player)
 	var TouchUi := preload("res://scripts/touch_ui.gd")
@@ -677,7 +686,8 @@ func _grant_treasure(reward: Dictionary) -> void:
 			player.estus = mini(player.estus + estus, MAX_ESTUS)
 		if int(reward.get("upgrade", 0)) > 0:
 			upgrades += 1
-			player.max_hp += 10.0
+			player.bonus_hp = 10.0 * upgrades
+			player.refresh_stats()
 			player.hp = minf(player.hp + 10.0, player.max_hp)
 	_toast_line(LootScript.describe(reward))
 
@@ -982,9 +992,22 @@ func _build_pause_menu() -> void:
 			_toast_line("تم التحميل")
 			_set_paused(false))
 	box.add_child(load_b)
-	upgrade_btn = _menu_button("", Color(0.34, 0.30, 0.16, 0.9), func() -> void:
+	upgrade_btn = _menu_button("تطوير القدرات", Color(0.34, 0.30, 0.16, 0.9), func() -> void:
 		_buy_upgrade())
 	box.add_child(upgrade_btn)
+
+	# Level-up panel on its own CanvasLayer so it sits above the menu and the
+	# touch pad, and keeps input while the tree is paused.
+	var stat_layer := CanvasLayer.new()
+	stat_layer.name = "StatLayer"
+	stat_layer.layer = 20
+	add_child(stat_layer)
+	stat_panel = StatPanelScript.new()
+	stat_panel.process_mode = Node.PROCESS_MODE_ALWAYS
+	stat_layer.add_child(stat_panel)
+	stat_panel.setup(stats)
+	stat_panel.confirmed.connect(_on_stats_confirmed)
+	stat_panel.respec_requested.connect(_on_stats_respec)
 
 	# Isolation switches: turn one heavy pass off at a time while the frame
 	# counter top-right shows the result, so the phone tells us what costs.
@@ -1006,19 +1029,42 @@ func _build_pause_menu() -> void:
 	Quality.fps_lock_changed.connect(func(_f: int) -> void: _refresh_settings_buttons())
 	_refresh_settings_buttons()
 
-## Sound on/off for phones in silent rooms: five steps, remembered for the run.
-## Souls have something to buy now: 200 of them turn into +10 max HP.
+## Souls buy stat points now: the menu button opens the level-up sheet where the
+## player sees every value before and after, then pays what they confirm.
 func _buy_upgrade() -> void:
-	if souls < 200:
-		_toast_line("لست بحاجة إلى 200 روح")
+	if stat_panel == null or stats == null:
 		return
-	souls -= 200
-	upgrades += 1
-	player.max_hp += 10.0
-	player.hp = minf(player.hp + 10.0, player.max_hp)
+	stat_panel.open(souls)
+
+func _on_stats_confirmed(picks: Dictionary, cost: int) -> void:
+	if cost > souls or player == null:
+		return
+	souls -= cost
+	for k in picks:
+		stats.levels[k] = int(stats.levels[k]) + int(picks[k])
+	player.bonus_hp = 10.0 * upgrades
+	player.refresh_stats()
 	refresh_souls()
-	_refresh_settings_buttons()
-	_toast_line("ترقية: الصحة القصوى %d" % int(player.max_hp))
+	stat_panel.souls = souls
+	stat_panel._refresh()
+	_toast_line("المستوى %d · صحة %d" % [stats.character_level(), int(player.max_hp)])
+	save_run()
+
+func _on_stats_respec() -> void:
+	if player == null or stats == null:
+		return
+	var rc: int = stats.respec_cost()
+	if stats.character_level() <= 1 or souls < rc:
+		return
+	souls -= rc
+	stats.respec()
+	player.bonus_hp = 10.0 * upgrades
+	player.refresh_stats()
+	refresh_souls()
+	stat_panel.souls = souls
+	stat_panel._refresh()
+	_toast_line("أُعيد توزيع القدرات")
+	save_run()
 
 
 func _cycle_volume() -> void:

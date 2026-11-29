@@ -25,6 +25,11 @@ void PlayerCombat::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_focus", "value"), &PlayerCombat::set_focus);
 	ClassDB::bind_method(D_METHOD("get_max_focus"), &PlayerCombat::get_max_focus);
 	ClassDB::bind_method(D_METHOD("set_max_focus", "value"), &PlayerCombat::set_max_focus);
+	ClassDB::bind_method(D_METHOD("set_stamina_regen", "value"), &PlayerCombat::set_stamina_regen);
+	ClassDB::bind_method(D_METHOD("get_stamina_regen"), &PlayerCombat::get_stamina_regen);
+	ClassDB::bind_method(D_METHOD("set_focus_regen", "value"), &PlayerCombat::set_focus_regen);
+	ClassDB::bind_method(D_METHOD("get_focus_regen"), &PlayerCombat::get_focus_regen);
+	ClassDB::bind_method(D_METHOD("set_iframes", "start", "end"), &PlayerCombat::set_iframes);
 
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "stamina"), "set_stamina", "get_stamina");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "max_stamina"), "set_max_stamina", "get_max_stamina");
@@ -117,6 +122,27 @@ double PlayerCombat::get_max_focus() const {
 void PlayerCombat::set_max_focus(double value) {
 	max_focus = MAX(1.0, value);
 	focus = MIN(focus, max_focus);
+}
+
+void PlayerCombat::set_stamina_regen(double value) {
+	stamina_regen = MAX(0.0, value);
+}
+
+double PlayerCombat::get_stamina_regen() const {
+	return stamina_regen;
+}
+
+void PlayerCombat::set_focus_regen(double value) {
+	focus_regen = MAX(0.0, value);
+}
+
+double PlayerCombat::get_focus_regen() const {
+	return focus_regen;
+}
+
+void PlayerCombat::set_iframes(double start, double end) {
+	iframe_start = MAX(0.0, start);
+	iframe_end = MAX(iframe_start, end);
 }
 
 bool PlayerCombat::is_exhausted() const {

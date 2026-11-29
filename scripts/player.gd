@@ -28,6 +28,13 @@ const WeaponAnims := preload("res://scripts/weapon_anims.gd")
 
 var max_hp := 120.0
 var hp := max_hp
+## Character sheet from scripts/stats.gd; null keeps the old fixed values so the
+## player still runs in standalone probes.
+var stats: RefCounted = null
+var sheet := {}
+## Flat bonus from chest upgrades, kept outside the sheet so a respec can never
+## take back what a treasure gave.
+var bonus_hp := 0.0
 var combat: Node
 var hitstop: Node
 var hitbox_pool: Node
@@ -344,7 +351,7 @@ func touch_move(dir: Vector2) -> void:
 	touch_iv = dir.limit_length(1.0)
 
 func touch_roll() -> void:
-	if state == "move" and stamina >= ROLL_COST:
+	if state == "move" and stamina >= roll_cost():
 		_start_roll(touch_iv)
 	else:
 		buffer_action = "roll"
@@ -639,7 +646,7 @@ func _basis_yaw() -> Basis:
 	return Basis(Vector3.UP, _cam_yaw)
 
 func _start_roll(iv: Vector2) -> void:
-	if not combat.try_spend_stamina(ROLL_COST):
+	if not combat.try_spend_stamina(roll_cost()):
 		return
 	combat.start_roll()
 	state = "roll"
@@ -739,11 +746,37 @@ func _roll_state(delta: float) -> void:
 		combat.end_roll()
 		state = "move"
 
+func roll_cost() -> float:
+	return float(sheet.get("roll_cost", ROLL_COST))
+
 func _drink() -> void:
 	estus -= 1
 	state = "drink"
 	state_time = 0.6
-	hp = minf(max_hp, hp + 60.0)
+	hp = minf(max_hp, hp + float(sheet.get("estus_heal", 60.0)))
+
+## Called by the game when a point is spent or a save is loaded: recompute every
+## derived value once and push it onto the combat node and the motor.
+func bind_stats(s: RefCounted) -> void:
+	stats = s
+	refresh_stats()
+
+func refresh_stats() -> void:
+	if stats == null:
+		return
+	sheet = stats.derived()
+	var old_max := max_hp
+	max_hp = float(sheet["max_hp"]) + bonus_hp
+	# A vitality point heals by the amount the bar grew; a lower cap clamps.
+	hp = clampf(hp + (max_hp - old_max), 1.0, max_hp)
+	if combat != null:
+		combat.max_stamina = float(sheet["max_stamina"])
+		combat.max_focus = float(sheet["max_focus"])
+		combat.set_stamina_regen(float(sheet["stamina_regen"]))
+		combat.set_focus_regen(float(sheet["focus_regen"]))
+		combat.set_iframes(float(sheet["iframe_start"]), float(sheet["iframe_end"]))
+	if motor != null:
+		motor.set_speed_scale(float(sheet["move_scale"]))
 
 func _start_attack(heavy: bool) -> bool:
 	if weapon == 2:
@@ -758,8 +791,8 @@ func _start_attack(heavy: bool) -> bool:
 	if weapon == 1:
 		state = "shoot"
 		_sfx("pistol", randf_range(0.96, 1.05))
-		state_time = 0.34
-		_armed_at = 0.09
+		state_time = 0.34 * float(sheet.get("shoot_scale", 1.0))
+		_armed_at = 0.09 * float(sheet.get("shoot_scale", 1.0))
 		_play("Pistol_Fire", 0.03, 1.0)
 	elif weapon == 2:
 		state = "cast"
@@ -770,7 +803,7 @@ func _start_attack(heavy: bool) -> bool:
 	else:
 		state = "attack"
 		_sfx("swing", randf_range(0.92, 1.08) if not heavy else 0.8)
-		state_time = 0.5 if heavy else 0.38
+		state_time = (0.5 if heavy else 0.38) * float(sheet.get("action_scale", 1.0))
 		_armed_at = state_time * 0.45
 		_attack_assist(heavy)
 		if heavy:
@@ -787,12 +820,14 @@ var focus_target: Node3D = null
 
 func _do_weapon_effect() -> void:
 	if weapon == 0:
-		var dmg := 40.0 if attack_heavy else 24.0
+		var dmg := (40.0 if attack_heavy else 24.0) * float(sheet.get("heavy_mult" if attack_heavy else "sword_mult", 1.0))
 		_melee_hit(2.1, dmg)
 		_swing_fx(Color(0.9, 0.92, 1.0))
 	elif weapon == 1:
 		_muzzle_flash()
-		_shoot("bolt", 46.0 if attack_heavy else 34.0, 95.0, Color(0.55, 0.88, 1.0))
+		var lock_mul := 1.0 + (float(sheet.get("lock_bonus", 0.0)) if locked_target != null else 0.0)
+		var dmg := (46.0 if attack_heavy else 34.0) * float(sheet.get("gun_mult", 1.0)) * lock_mul
+		_shoot("bolt", dmg, float(sheet.get("bolt_speed", 95.0)), Color(0.55, 0.88, 1.0))
 		var fx: Node = get_parent().get("fx")
 		if fx != null:
 			fx.sparks(weapon_tip.global_position, Color(0.6, 0.9, 1.0), 4)

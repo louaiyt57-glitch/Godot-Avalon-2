@@ -51,6 +51,12 @@ public:
 	void set_focus(double value);
 	double get_max_focus() const;
 	void set_max_focus(double value);
+	// Stat-sheet tuning: the level-up screen pushes these on every point spent.
+	void set_stamina_regen(double value);
+	double get_stamina_regen() const;
+	void set_focus_regen(double value);
+	double get_focus_regen() const;
+	void set_iframes(double start, double end);
 	bool is_exhausted() const;
 };
 

@@ -2,6 +2,43 @@
 
 All notable, player-facing changes to Avalon II. Newest first.
 
+## Unreleased — six trainable stats, a soul cost curve and a respec
+
+### Added
+- `scripts/stats.gd`: the character sheet. Six stats — vitality, endurance,
+  focus, agility, strength, marksmanship — each 1→40 with a soft cap at 20.
+  Level 1 reproduces the old fixed numbers exactly (120 HP, 130 stamina, 100
+  focus), and every point has a stated effect: HP and estus healing; stamina,
+  regen and roll cost; focus capacity and regen; walk/sprint speed, roll
+  i-frames and action time; sword and heavy damage; bolt damage, bolt speed,
+  fire rate and +8% on a locked shot once marksmanship reaches 10.
+- Soul cost per point: `120 + 55·(level−2)^1.35` — 120 for the first point,
+  2 843 for the twentieth. Soft cap makes the 21st point worth about a third of
+  the 20th; the hard cap at 40 refuses further points.
+- `scripts/stat_panel.gd`: the level-up sheet, opened from the pause menu. Each
+  row shows the live value and what the pending points turn it into before any
+  soul is spent; +/- allocate, "صرف الأرواح" pays, "إعادة توزيع" respecs for
+  `300 + 90·(level−1)` souls. Touch targets are 54 px.
+- Chest `+10 HP` upgrades stay outside the sheet (`player.bonus_hp`), so a
+  respec can never take back what a treasure gave.
+
+### Changed
+- The old flat "200 souls → +10 HP" button now opens the stat sheet.
+- C++ hooks the sheet needs: `PlayerMotor.set_speed_scale`,
+  `PlayerCombat.set_stamina_regen`, `set_focus_regen`, `set_iframes`.
+
+### Checks
+- `probe_stats`, 27 checks, `RESULT fails=0`: level-1 values equal the old
+  constants; first point 120 souls; five vitality points cost 917 and take
+  HP 120 → 190; the panel preview matches a real point; soft cap +14 then +5;
+  hard cap blocks point 41; the sheet's regen and speed reach `PlayerCombat`
+  and `PlayerMotor`; respec returns to level 1, charges its price and keeps
+  chest HP; save/load restores levels, max HP, souls and estus.
+- Regressions all `fails=0`: pistol, systems, death, soak, needle, loot, enemy,
+  glitch, dust.
+- Rendered frame: the sheet is centred, every row readable, before/after values
+  clear, no overlap with the HUD.
+
 ## Unreleased — the spear and the bow are gone; a pistol takes their place
 
 ### Changed
