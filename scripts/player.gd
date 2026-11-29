@@ -35,6 +35,54 @@ var sheet := {}
 ## Flat bonus from chest upgrades, kept outside the sheet so a respec can never
 ## take back what a treasure gave.
 var bonus_hp := 0.0
+
+## Skill tree (scripts/skill_tree.gd). sk_effects is the merged dictionary, so
+## the combat code asks for a multiplier, never for a node id.
+var skills: RefCounted = null
+var sk_effects: Dictionary = {}
+var _roll_end_at := -100.0
+var _last_spell_at := -100.0
+var _last_shoot_at := -100.0
+var _ward_until := -100.0
+var _trinity_hits := {}
+var _trinity_ready := false
+var _charged_hit := false
+
+func now_s() -> float:
+	return Time.get_ticks_msec() / 1000.0
+
+func sk(key: String, fallback: float) -> float:
+	return float(sk_effects.get(key, fallback))
+
+func bind_skills(s: RefCounted) -> void:
+	skills = s
+	refresh_skills()
+
+func refresh_skills() -> void:
+	sk_effects = skills.effects() if skills != null else {}
+	if combat != null and not sheet.is_empty():
+		combat.max_focus = float(sheet["max_focus"]) + sk("max_focus_bonus", 0.0)
+		combat.focus = minf(combat.focus, combat.max_focus)
+
+func _add_focus(n: float) -> void:
+	if combat != null and n > 0.0:
+		combat.focus = minf(combat.max_focus, combat.focus + n)
+
+## Tri-combat: one sword hit, one bolt and one spell inside the window arm the
+## next hit. Any of the three can arrive last.
+func _note_hit(kind: String) -> void:
+	if sk("trinity_bonus", 0.0) <= 0.0:
+		return
+	var now := now_s()
+	_trinity_hits[kind] = now
+	var w := sk("trinity_window", 4.0)
+	var all := true
+	for k in ["sword", "bolt", "spell"]:
+		if now - float(_trinity_hits.get(k, -100.0)) > w:
+			all = false
+	if all:
+		_trinity_ready = true
+		_trinity_hits.clear()
 var combat: Node
 var hitstop: Node
 var hitbox_pool: Node
@@ -713,6 +761,8 @@ func _tp_state(delta: float) -> void:
 		_spawn_tp_fx()
 	if state_time <= 0.0:
 		combat.end_roll()
+		_roll_end_at = now_s()
+		_add_focus(sk("roll_focus_bonus", 0.0))
 		state = "move"
 		_spawn_tp_fx()
 
@@ -744,6 +794,8 @@ func _roll_state(delta: float) -> void:
 	model.rotation.y = atan2(-roll_dir.x, -roll_dir.z)
 	if state_time <= 0.0:
 		combat.end_roll()
+		_roll_end_at = now_s()
+		_add_focus(sk("roll_focus_bonus", 0.0))
 		state = "move"
 
 func roll_cost() -> float:
@@ -771,7 +823,7 @@ func refresh_stats() -> void:
 	hp = clampf(hp + (max_hp - old_max), 1.0, max_hp)
 	if combat != null:
 		combat.max_stamina = float(sheet["max_stamina"])
-		combat.max_focus = float(sheet["max_focus"])
+		combat.max_focus = float(sheet["max_focus"]) + sk("max_focus_bonus", 0.0)
 		combat.set_stamina_regen(float(sheet["stamina_regen"]))
 		combat.set_focus_regen(float(sheet["focus_regen"]))
 		combat.set_iframes(float(sheet["iframe_start"]), float(sheet["iframe_end"]))
@@ -779,26 +831,32 @@ func refresh_stats() -> void:
 		motor.set_speed_scale(float(sheet["move_scale"]))
 
 func _start_attack(heavy: bool) -> bool:
+	_charged_hit = false
 	if weapon == 2:
-		if not combat.try_spend_focus(CAST_FOCUS, CAST_STAMINA):
+		if not combat.try_spend_focus(CAST_FOCUS * sk("focus_cost_scale", 1.0), CAST_STAMINA):
 			blocked_at = Time.get_ticks_msec()
 			return false
-	elif not combat.try_spend_stamina(HEAVY_COST if heavy else LIGHT_COST):
+	elif not combat.try_spend_stamina(maxf(1.0, (HEAVY_COST if heavy else LIGHT_COST) + (sk("heavy_cost_bonus", 0.0) if heavy else 0.0))):
 		blocked_at = Time.get_ticks_msec()
 		return false
+	# Charged Blade: a sword HVY may pay focus on top of stamina for +35%.
+	if weapon == 0 and heavy and sk("charged_blade_mult", 1.0) > 1.0:
+		if combat.try_spend_focus(sk("charged_blade_cost", 0.0), 0.0):
+			_charged_hit = true
 	attack_heavy = heavy
 	attack_armed = true
 	if weapon == 1:
 		state = "shoot"
 		_sfx("pistol", randf_range(0.96, 1.05))
-		state_time = 0.34 * float(sheet.get("shoot_scale", 1.0))
-		_armed_at = 0.09 * float(sheet.get("shoot_scale", 1.0))
+		var qs := float(sheet.get("shoot_scale", 1.0)) * sk("shoot_scale", 1.0)
+		state_time = 0.34 * qs
+		_armed_at = 0.09 * qs
 		_play("Pistol_Fire", 0.03, 1.0)
 	elif weapon == 2:
 		state = "cast"
 		_sfx("magic", randf_range(0.96, 1.05))
-		state_time = 0.7
-		_armed_at = 0.4
+		state_time = 0.7 * sk("cast_scale", 1.0)
+		_armed_at = 0.4 * sk("cast_scale", 1.0)
 		_play("Cast_Charge", 0.1, 1.05)
 	else:
 		state = "attack"
@@ -820,21 +878,50 @@ var focus_target: Node3D = null
 
 func _do_weapon_effect() -> void:
 	if weapon == 0:
-		var dmg := (40.0 if attack_heavy else 24.0) * float(sheet.get("heavy_mult" if attack_heavy else "sword_mult", 1.0))
+		var mult := sk("sword_mult", 1.0)
+		if attack_heavy:
+			mult *= sk("heavy_mult", 1.0)
+		if _charged_hit:
+			mult *= sk("charged_blade_mult", 1.0)
+		if not attack_heavy:
+			mult *= 1.0 + sk("combo_bonus", 0.0) * float(combo_step)
+		var now := now_s()
+		if now - _roll_end_at <= 0.35:
+			mult *= 1.0 + sk("roll_attack", 0.0)
+		if now - _last_spell_at <= sk("after_spell_window", 2.0):
+			mult *= 1.0 + sk("after_spell_bonus", 0.0)
+		if _trinity_ready:
+			mult *= 1.0 + sk("trinity_bonus", 0.0)
+			_trinity_ready = false
+		var dmg := (40.0 if attack_heavy else 24.0) * float(sheet.get("heavy_mult" if attack_heavy else "sword_mult", 1.0)) * mult
 		_melee_hit(2.1, dmg)
 		_swing_fx(Color(0.9, 0.92, 1.0))
 	elif weapon == 1:
 		_muzzle_flash()
-		var lock_mul := 1.0 + (float(sheet.get("lock_bonus", 0.0)) if locked_target != null else 0.0)
-		var dmg := (46.0 if attack_heavy else 34.0) * float(sheet.get("gun_mult", 1.0)) * lock_mul
-		_shoot("bolt", dmg, float(sheet.get("bolt_speed", 95.0)), Color(0.55, 0.88, 1.0))
+		var lock_mul := 1.0
+		if locked_target != null:
+			lock_mul += float(sheet.get("lock_bonus", 0.0)) + sk("lock_bonus_bonus", 0.0)
+		var mult := sk("gun_mult", 1.0)
+		if now_s() - _roll_end_at <= 0.35:
+			mult *= 1.0 + sk("roll_gun_bonus", 0.0)
+		if sk("magic_round_mult", 1.0) > 1.0 and combat.try_spend_focus(sk("magic_round_cost", 0.0), 0.0):
+			mult *= sk("magic_round_mult", 1.0)
+		var dmg := (46.0 if attack_heavy else 34.0) * float(sheet.get("gun_mult", 1.0)) * lock_mul * mult
+		_shoot("bolt", dmg, float(sheet.get("bolt_speed", 95.0)), Color(0.55, 0.88, 1.0), int(sk("bolt_pierce_bonus", 0.0)))
 		var fx: Node = get_parent().get("fx")
 		if fx != null:
 			fx.sparks(weapon_tip.global_position, Color(0.6, 0.9, 1.0), 4)
 	elif weapon == 2:
 		_play("Cast_Release", 0.04, 1.3)
 		cast_fx(weapon_tip.global_position, Color(1.0, 0.5, 0.15))
-		_shoot("fireball", 46.0, 20.0, Color(1.0, 0.45, 0.1))
+		var mult := sk("spell_mult", 1.0)
+		if attack_heavy and sk("overcharge_mult", 1.0) > 1.0:
+			if combat.try_spend_focus(sk("overcharge_cost", 0.0), 0.0):
+				mult *= sk("overcharge_mult", 1.0)
+		if sk("ward_reduction_bonus", 0.0) > 0.0 and combat.try_spend_focus(12.0, 0.0):
+			_ward_until = now_s() + sk("ward_time_bonus", 4.0)
+		_last_spell_at = now_s()
+		_shoot("fireball", 46.0 * mult, 20.0, Color(1.0, 0.45, 0.1), 0)
 
 ## Foot IK: two probes under the feet, the lower one wins, so the character
 ## stands on the step instead of sinking into it or floating over it.
@@ -886,6 +973,9 @@ func _melee_hit(reach: float, dmg: float) -> void:
 		hit_sparks(targets[i].global_position + Vector3(0, 1.0, 0), Color(1.0, 0.8, 0.4))
 		focus_target = targets[i]
 		landed = true
+	if landed:
+		_add_focus(sk("melee_focus_bonus", 0.0))
+		_note_hit("sword")
 	if landed and hitstop != null:
 		hitstop.trigger(HITSTOP_HEAVY if attack_heavy else HITSTOP_LIGHT)
 
@@ -956,7 +1046,7 @@ func _muzzle_flash() -> void:
 		q.visible = true
 	muzzle_t = 0.06
 
-func _shoot(kind: String, dmg: float, speed: float, color: Color) -> void:
+func _shoot(kind: String, dmg: float, speed: float, color: Color, pierce := 0) -> void:
 	var game := get_parent()
 	var proj: Node3D = null
 	if game != null and game.get("proj_pool") != null:
@@ -967,6 +1057,8 @@ func _shoot(kind: String, dmg: float, speed: float, color: Color) -> void:
 		proj.set_script(preload("res://scripts/projectile.gd"))
 		game.add_child(proj)
 	proj.setup(dmg, speed, color, "enemies", kind)
+	proj.pierce = pierce
+	proj.on_hit = _on_shot_hit
 	var tip := weapon_tip.global_position
 	tip.y = 1.3
 	var target_dir := -model.global_transform.basis.z
@@ -976,6 +1068,16 @@ func _shoot(kind: String, dmg: float, speed: float, color: Color) -> void:
 	proj.shooter = self
 	# start clear of the shooter's own capsule, otherwise the shot hits it at once
 	proj.global_position = tip + proj.dir * 0.9
+
+## A bolt or a fireball landed: focus returns and the tri-combat timer ticks.
+func _on_shot_hit(kind: String, _pos: Vector3) -> void:
+	if kind == "bolt":
+		_last_shoot_at = now_s()
+		_add_focus(sk("bolt_focus_bonus", 0.0))
+		_note_hit("bolt")
+	else:
+		_add_focus(sk("spell_focus_bonus", 0.0))
+		_note_hit("spell")
 
 # ---------------------------------------------------------------- lock-on & damage
 
@@ -1046,6 +1148,8 @@ func take_hit(dmg: float, from: Vector3) -> void:
 		return
 	if combat != null and combat.is_invulnerable():
 		return
+	if now_s() < _ward_until:
+		dmg *= 1.0 - sk("ward_reduction_bonus", 0.0)
 	hp -= dmg
 	hp = maxf(hp, 0.0)  # never display or store negative health
 	if motor != null:

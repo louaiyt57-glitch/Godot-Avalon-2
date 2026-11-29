@@ -2,6 +2,52 @@
 
 All notable, player-facing changes to Avalon II. Newest first.
 
+## Unreleased — a skill tree over the sword, the pistol and sorcery
+
+### Added
+- `scripts/skill_tree.gd`: 24 nodes, six per branch, bought once with souls.
+  Blade (edge, rolling cut, heavy momentum, guard break, combo flow, blood
+  recall), Gunplay (steady aim, quick hands, lock crit, piercing round, muzzle
+  discipline, overcharge), Arcane (arcane focus, swift cast, ember burst, ward,
+  focus furnace, grand bolt) and Hybrid (spellsteel, trinity, magic round,
+  battle meditation, leech edge, soul temper). Every node names its
+  prerequisite, has no prerequisite loops, and merges into one effect
+  dictionary — `_mult`/`_scale` keys multiply, the rest add.
+- `scripts/skill_panel.gd`: four tabs with an owned count, one row per node
+  (English and Arabic name, kind, souls, prerequisite, effect), a 50 px buy
+  button, and a respec button that refunds 50% of everything spent.
+- Effects land in the real combat paths in `scripts/player.gd`: sword damage,
+  post-roll sword window, heavy stamina cost, charged heavy that spends 10
+  FOCUS, FOCUS returned when a roll ends, bolt damage/speed/lock crit, piercing
+  bolts that carry through one body, spell damage and cost, ward damage
+  reduction, and the sword→bolt→spell trinity (+50% for the next hit).
+- `scripts/projectile.gd`: `pierce` and `on_hit`; a piercing bolt passes one
+  extra body and each body is damaged once.
+- The tree is opened from the pause menu ("شجرة المهارات") and saved with the
+  run (`scripts/save_game.gd` stores the unlocked ids).
+
+### Fixed
+- `player.refresh_skills()` added the FOCUS bonus twice and never clamped the
+  current FOCUS after a respec.
+- `skill_panel._refresh()` only queued the old rows for deletion, so a tab
+  switch drew both the old and the new row set for a frame (and the stale buy
+  buttons could still be pressed).
+
+### Checks
+- `probe_skills`, 46 checks, `RESULT fails=0`: 24 nodes with 6 per branch and
+  no dangling prerequisite; a locked node costs nothing; buying deducts the
+  price and a repeat buy is refused; `edge` measures exactly +8% in the real
+  `_melee_hit` path; respec refunds half and restores 1.0; HVY costs 11 stamina
+  instead of 13; a charged heavy spends 10 FOCUS and the next swing is uncharged;
+  a roll returns 3 FOCUS; three different hit kinds arm the trinity; a warded
+  40 hit costs 30; one bolt damages two enemies in a line; save/load restores all
+  12 bought nodes and the souls; the panel opens on the blade tab, lists six
+  rows per tab, buys through a real button press and closes.
+- Regressions all `fails=0`: pistol, stats, systems, death, soak, needle, loot,
+  enemy, glitch, dust.
+- Rendered frame: the panel is centred at 960×960, RTL text reads correctly,
+  no overlap or clipping, owned rows marked "مفتوح".
+
 ## Unreleased — six trainable stats, a soul cost curve and a respec
 
 ### Added

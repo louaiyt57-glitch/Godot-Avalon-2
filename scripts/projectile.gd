@@ -12,6 +12,10 @@ var life := 3.0
 var shooter: Node3D = null
 ## Set by the game so a spent projectile goes back to the pool.
 var pool: Node = null
+## Skill tree: how many extra bodies one shot passes through, and who to tell.
+var pierce := 0
+var on_hit: Callable = Callable()
+var _seen: Array[int] = []
 
 var _built := false
 var _shape: CollisionShape3D
@@ -66,6 +70,7 @@ func setup(d: float, s: float, color: Color, group: String, k: String) -> void:
 	speed = s
 	target_group = group
 	kind = k
+	_seen.clear()
 	var r := 0.12 if kind == "arrow" else 0.28
 	if kind == "bolt":
 		r = 0.07
@@ -113,8 +118,17 @@ func _physics_process(delta: float) -> void:
 		if not hit.is_empty():
 			global_position = hit.position
 			var body: Object = hit.collider
-			if body != null and body.has_method("take_hit") and body.is_in_group(target_group):
+			var hit_id := body.get_instance_id() if body != null else 0
+			if body != null and body.has_method("take_hit") and body.is_in_group(target_group) and not _seen.has(hit_id):
+				_seen.append(hit_id)
 				body.take_hit(dmg, global_position - dir)
+				if on_hit.is_valid():
+					on_hit.call(kind, global_position)
+				# Piercing Round: step past this body and keep the same shot alive.
+				if pierce > 0:
+					pierce -= 1
+					global_position = to
+					return
 			_impact()
 			_finish()
 			return

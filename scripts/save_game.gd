@@ -21,11 +21,13 @@ static func save_game(game: Node) -> bool:
 		return false
 	var q: Node = game.get("quests")
 	var sheet: RefCounted = game.get("stats")
+	var tree: RefCounted = game.get("skills")
 	var data := {
 		"version": VERSION,
 		"souls": int(game.get("souls")),
 		"upgrades": int(game.get("upgrades")),
 		"stats": sheet.to_dict() if sheet != null else {},
+		"skills": tree.to_dict() if tree != null else {},
 		"pos": [p.global_position.x, p.global_position.y, p.global_position.z],
 		"hp": float(p.get("hp")),
 		"max_hp": float(p.get("max_hp")),
@@ -74,6 +76,12 @@ static func load_game(game: Node) -> bool:
 	if p.has_method("refresh_stats") and sheet != null:
 		p.set("bonus_hp", 10.0 * int(data.get("upgrades", 0)))
 		p.bind_stats(sheet)
+	var tree: RefCounted = game.get("skills")
+	var saved_skills = data.get("skills", {})
+	if tree != null and saved_skills is Dictionary:
+		tree.from_dict(saved_skills)
+		if p.has_method("bind_skills"):
+			p.bind_skills(tree)
 	if p.has_method("set"):
 		var mhp := float(p.get("max_hp")) if sheet != null else float(data.get("max_hp", p.get("max_hp")))
 		p.set("max_hp", mhp)

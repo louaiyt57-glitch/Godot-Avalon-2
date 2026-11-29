@@ -13,6 +13,8 @@ const QuestScript := preload("res://scripts/quests.gd")
 const LootScript := preload("res://scripts/loot.gd")
 const StatScript := preload("res://scripts/stats.gd")
 const StatPanelScript := preload("res://scripts/stat_panel.gd")
+const SkillScript := preload("res://scripts/skill_tree.gd")
+const SkillPanelScript := preload("res://scripts/skill_panel.gd")
 
 const EnemyScene := preload("res://scenes/enemy.tscn")
 const DamageScene := preload("res://scenes/damage_number.tscn")
@@ -32,6 +34,10 @@ var upgrades := 0
 ## Character sheet: six stats, the soul cost curve and the update panel.
 var stats: RefCounted
 var stat_panel: Control
+var skill_btn: Button
+## Skill tree: four branches bought with souls, paid per use in FOCUS.
+var skills: RefCounted
+var skill_panel: Control
 var world_info: Dictionary = {}
 ## Anchors the objective needle points at; filled when the biomes are built.
 var lich_pos := Vector3(120.0, 0.0, 0.0)
@@ -124,6 +130,7 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	loot_rng.randomize()
 	stats = StatScript.new()
+	skills = SkillScript.new()
 	_build_environment()
 	_build_pooling()
 	_build_arena()
@@ -558,6 +565,8 @@ func _spawn_player() -> void:
 	if stats != null:
 		player.bonus_hp = 10.0 * upgrades
 		player.bind_stats(stats)
+	if skills != null:
+		player.bind_skills(skills)
 	if open_world != null:
 		open_world.setup(player)
 	var TouchUi := preload("res://scripts/touch_ui.gd")
@@ -996,6 +1005,10 @@ func _build_pause_menu() -> void:
 		_buy_upgrade())
 	box.add_child(upgrade_btn)
 
+	skill_btn = _menu_button("شجرة المهارات", Color(0.32, 0.26, 0.14, 0.9), func() -> void:
+		_open_skills())
+	box.add_child(skill_btn)
+
 	# Level-up panel on its own CanvasLayer so it sits above the menu and the
 	# touch pad, and keeps input while the tree is paused.
 	var stat_layer := CanvasLayer.new()
@@ -1008,6 +1021,13 @@ func _build_pause_menu() -> void:
 	stat_panel.setup(stats)
 	stat_panel.confirmed.connect(_on_stats_confirmed)
 	stat_panel.respec_requested.connect(_on_stats_respec)
+
+	skill_panel = SkillPanelScript.new()
+	skill_panel.process_mode = Node.PROCESS_MODE_ALWAYS
+	stat_layer.add_child(skill_panel)
+	skill_panel.setup(skills)
+	skill_panel.purchase_requested.connect(_on_skill_buy)
+	skill_panel.respec_requested.connect(_on_skill_respec)
 
 	# Isolation switches: turn one heavy pass off at a time while the frame
 	# counter top-right shows the result, so the phone tells us what costs.
@@ -1048,6 +1068,41 @@ func _on_stats_confirmed(picks: Dictionary, cost: int) -> void:
 	stat_panel.souls = souls
 	stat_panel._refresh()
 	_toast_line("المستوى %d · صحة %d" % [stats.character_level(), int(player.max_hp)])
+	save_run()
+
+func _open_skills() -> void:
+	if skill_panel == null or skills == null:
+		return
+	skill_panel.open(souls)
+
+## Souls buy a node once. The panel disables the button, but the game checks
+## again so a stale panel can never spend twice.
+func _on_skill_buy(id: String) -> void:
+	if skills == null or player == null:
+		return
+	var d: Dictionary = skills.buy(id, souls)
+	if d.is_empty():
+		_toast_line("لا يمكن فتح هذه المهارة الآن")
+		return
+	souls -= int(d["souls"])
+	player.refresh_skills()
+	refresh_souls()
+	skill_panel.souls = souls
+	skill_panel._refresh()
+	_toast_line("مهارة جديدة: %s" % d["ar"])
+	save_run()
+
+func _on_skill_respec() -> void:
+	if skills == null or skills.count() == 0:
+		return
+	var refund: int = skills.respec_refund()
+	skills.respec()
+	souls += refund
+	player.refresh_skills()
+	refresh_souls()
+	skill_panel.souls = souls
+	skill_panel._refresh()
+	_toast_line("أُعيدت المهارات · +%d روح" % refund)
 	save_run()
 
 func _on_stats_respec() -> void:
