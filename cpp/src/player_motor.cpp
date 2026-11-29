@@ -79,8 +79,8 @@ double PlayerMotor::tick(double delta, const Vector2 &input, bool sprinting, Nod
 		} else if (input.length_squared() > 0.0) {
 			Vector3 v = body->get_velocity();
 			if (Vector2(v.x, v.z).length() > 0.1) {
-				// smooth turn instead of snapping to the velocity direction
-				const double target = Math::atan2(v.x, v.z);
+				// The player mesh's front is -Z, so yaw aims -Z at the direction.
+				const double target = Math::atan2(-v.x, -v.z);
 				const double cur = (double)model->get_rotation().y;
 				double diff = Math::wrapf(target - cur, -Math_PI, Math_PI);
 				model->set_rotation(Vector3(0, cur + diff * (float)MIN(1.0, delta * 12.0), 0));
@@ -136,7 +136,7 @@ void PlayerMotor::update_camera(double delta, Node3D *lock_target) {
 	}
 	if (lock_target != nullptr) {
 		Vector3 look = lock_target->get_global_position() - body->get_global_position();
-		yaw = Math::atan2(-look.x, -look.z) - 3.14159265358979323846;
+		yaw = Math::atan2(-look.x, -look.z);
 	}
 	cam_pivot->set_rotation(Vector3((float)pitch, (float)yaw, 0.0));
 	if (shake > 0.0) {
@@ -165,7 +165,7 @@ void PlayerMotor::face_toward(const Vector3 &target_pos) {
 		return;
 	}
 	Vector3 d = target_pos - body->get_global_position();
-	model->set_rotation(Vector3(0, Math::atan2(d.x, d.z), 0));
+	model->set_rotation(Vector3(0, Math::atan2(-d.x, -d.z), 0));
 }
 
 void PlayerMotor::face_velocity() {
@@ -174,7 +174,7 @@ void PlayerMotor::face_velocity() {
 	}
 	Vector3 v = body->get_velocity();
 	if (Vector2(v.x, v.z).length() > 0.1) {
-		model->set_rotation(Vector3(0, Math::atan2(v.x, v.z), 0));
+		model->set_rotation(Vector3(0, Math::atan2(-v.x, -v.z), 0));
 	}
 }
 

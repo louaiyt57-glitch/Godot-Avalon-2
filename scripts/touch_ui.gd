@@ -19,6 +19,7 @@ const WEAPON_LABELS := ["SWORD", "SPEAR", "BOW", "MAG"]
 
 var wpn_btn: Button
 var tp_btn: Button
+var _btns: Array[Button] = []
 
 func _process(_delta: float) -> void:
 	if tp_btn == null or player == null:
@@ -108,6 +109,7 @@ func _button(pos: Vector2, label: String, color: Color, action: Callable, size: 
 	sbp.bg_color = Color(color.r, color.g, color.b, 0.75)
 	b.add_theme_stylebox_override("pressed", sbp)
 	b.mouse_filter = Control.MOUSE_FILTER_STOP
+	_btns.append(b)
 	# single fire path: touch-down only (mouse emulation is disabled)
 	b.gui_input.connect(func(ev: InputEvent) -> void:
 		if ev is InputEventScreenTouch and ev.pressed:
@@ -151,6 +153,10 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		var vp: Vector2 = get_viewport().get_visible_rect().size
 		var in_joy_zone: bool = event.position.x < vp.x * 0.4 and event.position.y > vp.y * 0.5
+		# Buttons sit beside the stick, inside that quadrant: a touch on one
+		# must not also grab the stick (or the thumb sliding would move the player).
+		if in_joy_zone and _hits_button(event.position):
+			in_joy_zone = false
 		if event.pressed and in_joy_zone and joy_touch_index == -1:
 			joy_touch_index = event.index
 			# The base stays where it is drawn: only the knob follows, so no
@@ -167,3 +173,9 @@ func _input(event: InputEvent) -> void:
 		player.touch_move(v.limit_length(1.0))
 		player.touch_sprint = v.length() > 0.92
 		joy_knob.position = Vector2(44, 44) + v.limit_length(1.0) * 40.0
+
+func _hits_button(p: Vector2) -> bool:
+	for b in _btns:
+		if is_instance_valid(b) and b.visible and b.get_global_rect().has_point(p):
+			return true
+	return false

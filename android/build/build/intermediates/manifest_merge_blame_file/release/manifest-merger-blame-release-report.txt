@@ -2,8 +2,8 @@
 2<manifest xmlns:android="http://schemas.android.com/apk/res/android"
 3    package="com.avalon.game"
 4    android:installLocation="auto"
-5    android:versionCode="1"
-6    android:versionName="1.0" >
+5    android:versionCode="24"
+6    android:versionName="1.24" >
 7
 8    <uses-sdk
 9        android:minSdkVersion="21"
@@ -26,178 +26,162 @@
 19-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:15:9-41
 20        android:required="true" />
 20-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:16:9-32
-21    <uses-feature
-21-->/vercel/sandbox/repo/godot-avalon-2/android/build/src/release/AndroidManifest.xml:11:5-132
-22        android:name="android.hardware.vulkan.level"
-22-->/vercel/sandbox/repo/godot-avalon-2/android/build/src/release/AndroidManifest.xml:11:40-84
-23        android:required="false"
-23-->/vercel/sandbox/repo/godot-avalon-2/android/build/src/release/AndroidManifest.xml:11:85-109
-24        android:version="1" />
-24-->/vercel/sandbox/repo/godot-avalon-2/android/build/src/release/AndroidManifest.xml:11:110-129
-25    <uses-feature
-25-->/vercel/sandbox/repo/godot-avalon-2/android/build/src/release/AndroidManifest.xml:12:5-140
-26        android:name="android.hardware.vulkan.version"
-26-->/vercel/sandbox/repo/godot-avalon-2/android/build/src/release/AndroidManifest.xml:12:40-86
-27        android:required="true"
-27-->/vercel/sandbox/repo/godot-avalon-2/android/build/src/release/AndroidManifest.xml:12:87-110
-28        android:version="0x400003" />
-28-->/vercel/sandbox/repo/godot-avalon-2/android/build/src/release/AndroidManifest.xml:12:111-137
-29
-30    <application
-30-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:18:5-56:19
-31        android:allowBackup="false"
-31-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:20:9-36
-32        android:appCategory="game"
-32-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:22:9-35
-33        android:appComponentFactory="androidx.core.app.CoreComponentFactory"
-33-->[androidx.core:core:1.8.0] /vercel/.gradle/caches/transforms-3/245f1aa0863a677574781ac0a1900f6e/transformed/core-1.8.0/AndroidManifest.xml:24:18-86
-34        android:extractNativeLibs="true"
-35        android:hasFragileUserData="false"
-35-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:24:9-43
-36        android:icon="@mipmap/icon"
-36-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:21:9-36
-37        android:isGame="true"
-37-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:23:9-30
-38        android:label="@string/godot_project_name_string"
-38-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:19:9-58
-39        android:requestLegacyExternalStorage="false" >
-39-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:25:9-53
-40        <activity
-40-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:37:9-54:20
-41            android:name="com.godot.game.GodotApp"
-41-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:38:13-37
-42            android:configChanges="orientation|keyboardHidden|screenSize|smallestScreenSize|density|keyboard|navigation|screenLayout|uiMode"
-42-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:45:13-141
-43            android:excludeFromRecents="false"
-43-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:42:13-47
-44            android:exported="true"
-44-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:43:13-36
-45            android:label="@string/godot_project_name_string"
-45-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:39:13-62
-46            android:launchMode="singleInstancePerTask"
-46-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:41:13-55
-47            android:resizeableActivity="true"
-47-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:46:13-47
-48            android:screenOrientation="landscape"
-48-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:44:13-50
-49            android:theme="@style/GodotAppSplashTheme" >
-49-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:40:13-55
-50            <intent-filter>
-50-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:49:13-53:29
-51                <action android:name="android.intent.action.MAIN" />
-51-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:50:17-69
-51-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:50:25-66
-52
-53                <category android:name="android.intent.category.DEFAULT" />
-53-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:51:17-76
-53-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:51:27-73
-54                <category android:name="android.intent.category.LAUNCHER" />
-54-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:52:17-77
-54-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:52:27-74
-55            </intent-filter>
-56        </activity>
-57
-58        <profileable
-58-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:27:9-30:36
-59            android:enabled="true"
-59-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:29:13-35
-60            android:shell="true" /> <!-- Records the version of the Godot editor used for building -->
-60-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:28:13-33
-61        <meta-data
-62            android:name="org.godotengine.editor.version"
-63            android:value="4.3.stable" /> <!-- Records the version of the Godot library -->
-64        <meta-data
-64-->[godot-lib.template_release.aar] /vercel/.gradle/caches/transforms-3/03841e6c35715a0e25c2c9da1ec91175/transformed/jetified-godot-lib.template_release/AndroidManifest.xml:12:9-14:44
-65            android:name="org.godotengine.library.version"
-65-->[godot-lib.template_release.aar] /vercel/.gradle/caches/transforms-3/03841e6c35715a0e25c2c9da1ec91175/transformed/jetified-godot-lib.template_release/AndroidManifest.xml:13:13-59
-66            android:value="4.3.0.stable" />
-66-->[godot-lib.template_release.aar] /vercel/.gradle/caches/transforms-3/03841e6c35715a0e25c2c9da1ec91175/transformed/jetified-godot-lib.template_release/AndroidManifest.xml:14:13-41
+21
+22    <application
+22-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:18:5-56:19
+23        android:allowBackup="false"
+23-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:20:9-36
+24        android:appCategory="game"
+24-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:22:9-35
+25        android:appComponentFactory="androidx.core.app.CoreComponentFactory"
+25-->[androidx.core:core:1.8.0] /vercel/.gradle/caches/transforms-3/245f1aa0863a677574781ac0a1900f6e/transformed/core-1.8.0/AndroidManifest.xml:24:18-86
+26        android:extractNativeLibs="true"
+27        android:hasFragileUserData="false"
+27-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:24:9-43
+28        android:icon="@mipmap/icon"
+28-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:21:9-36
+29        android:isGame="true"
+29-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:23:9-30
+30        android:label="@string/godot_project_name_string"
+30-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:19:9-58
+31        android:requestLegacyExternalStorage="false" >
+31-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:25:9-53
+32        <activity
+32-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:37:9-54:20
+33            android:name="com.godot.game.GodotApp"
+33-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:38:13-37
+34            android:configChanges="orientation|keyboardHidden|screenSize|smallestScreenSize|density|keyboard|navigation|screenLayout|uiMode"
+34-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:45:13-141
+35            android:excludeFromRecents="false"
+35-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:42:13-47
+36            android:exported="true"
+36-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:43:13-36
+37            android:label="@string/godot_project_name_string"
+37-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:39:13-62
+38            android:launchMode="singleInstancePerTask"
+38-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:41:13-55
+39            android:resizeableActivity="true"
+39-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:46:13-47
+40            android:screenOrientation="landscape"
+40-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:44:13-50
+41            android:theme="@style/GodotAppSplashTheme" >
+41-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:40:13-55
+42            <intent-filter>
+42-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:49:13-53:29
+43                <action android:name="android.intent.action.MAIN" />
+43-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:50:17-69
+43-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:50:25-66
+44
+45                <category android:name="android.intent.category.DEFAULT" />
+45-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:51:17-76
+45-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:51:27-73
+46                <category android:name="android.intent.category.LAUNCHER" />
+46-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:52:17-77
+46-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:52:27-74
+47            </intent-filter>
+48        </activity>
+49
+50        <profileable
+50-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:27:9-30:36
+51            android:enabled="true"
+51-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:29:13-35
+52            android:shell="true" /> <!-- Records the version of the Godot editor used for building -->
+52-->/vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:28:13-33
+53        <meta-data
+54            android:name="org.godotengine.editor.version"
+55            android:value="4.3.stable" /> <!-- Records the version of the Godot library -->
+56        <meta-data
+56-->[godot-lib.template_release.aar] /vercel/.gradle/caches/transforms-3/03841e6c35715a0e25c2c9da1ec91175/transformed/jetified-godot-lib.template_release/AndroidManifest.xml:12:9-14:44
+57            android:name="org.godotengine.library.version"
+57-->[godot-lib.template_release.aar] /vercel/.gradle/caches/transforms-3/03841e6c35715a0e25c2c9da1ec91175/transformed/jetified-godot-lib.template_release/AndroidManifest.xml:13:13-59
+58            android:value="4.3.0.stable" />
+58-->[godot-lib.template_release.aar] /vercel/.gradle/caches/transforms-3/03841e6c35715a0e25c2c9da1ec91175/transformed/jetified-godot-lib.template_release/AndroidManifest.xml:14:13-41
+59
+60        <service android:name="org.godotengine.godot.GodotDownloaderService" />
+60-->[godot-lib.template_release.aar] /vercel/.gradle/caches/transforms-3/03841e6c35715a0e25c2c9da1ec91175/transformed/jetified-godot-lib.template_release/AndroidManifest.xml:16:9-80
+60-->[godot-lib.template_release.aar] /vercel/.gradle/caches/transforms-3/03841e6c35715a0e25c2c9da1ec91175/transformed/jetified-godot-lib.template_release/AndroidManifest.xml:16:18-77
+61
+62        <activity
+62-->[godot-lib.template_release.aar] /vercel/.gradle/caches/transforms-3/03841e6c35715a0e25c2c9da1ec91175/transformed/jetified-godot-lib.template_release/AndroidManifest.xml:18:9-22:75
+63            android:name="org.godotengine.godot.utils.ProcessPhoenix"
+63-->[godot-lib.template_release.aar] /vercel/.gradle/caches/transforms-3/03841e6c35715a0e25c2c9da1ec91175/transformed/jetified-godot-lib.template_release/AndroidManifest.xml:19:13-70
+64            android:exported="false"
+64-->[godot-lib.template_release.aar] /vercel/.gradle/caches/transforms-3/03841e6c35715a0e25c2c9da1ec91175/transformed/jetified-godot-lib.template_release/AndroidManifest.xml:20:13-37
+65            android:process=":phoenix"
+65-->[godot-lib.template_release.aar] /vercel/.gradle/caches/transforms-3/03841e6c35715a0e25c2c9da1ec91175/transformed/jetified-godot-lib.template_release/AndroidManifest.xml:21:13-39
+66            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+66-->[godot-lib.template_release.aar] /vercel/.gradle/caches/transforms-3/03841e6c35715a0e25c2c9da1ec91175/transformed/jetified-godot-lib.template_release/AndroidManifest.xml:22:13-72
 67
-68        <service android:name="org.godotengine.godot.GodotDownloaderService" />
-68-->[godot-lib.template_release.aar] /vercel/.gradle/caches/transforms-3/03841e6c35715a0e25c2c9da1ec91175/transformed/jetified-godot-lib.template_release/AndroidManifest.xml:16:9-80
-68-->[godot-lib.template_release.aar] /vercel/.gradle/caches/transforms-3/03841e6c35715a0e25c2c9da1ec91175/transformed/jetified-godot-lib.template_release/AndroidManifest.xml:16:18-77
-69
-70        <activity
-70-->[godot-lib.template_release.aar] /vercel/.gradle/caches/transforms-3/03841e6c35715a0e25c2c9da1ec91175/transformed/jetified-godot-lib.template_release/AndroidManifest.xml:18:9-22:75
-71            android:name="org.godotengine.godot.utils.ProcessPhoenix"
-71-->[godot-lib.template_release.aar] /vercel/.gradle/caches/transforms-3/03841e6c35715a0e25c2c9da1ec91175/transformed/jetified-godot-lib.template_release/AndroidManifest.xml:19:13-70
-72            android:exported="false"
-72-->[godot-lib.template_release.aar] /vercel/.gradle/caches/transforms-3/03841e6c35715a0e25c2c9da1ec91175/transformed/jetified-godot-lib.template_release/AndroidManifest.xml:20:13-37
-73            android:process=":phoenix"
-73-->[godot-lib.template_release.aar] /vercel/.gradle/caches/transforms-3/03841e6c35715a0e25c2c9da1ec91175/transformed/jetified-godot-lib.template_release/AndroidManifest.xml:21:13-39
-74            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
-74-->[godot-lib.template_release.aar] /vercel/.gradle/caches/transforms-3/03841e6c35715a0e25c2c9da1ec91175/transformed/jetified-godot-lib.template_release/AndroidManifest.xml:22:13-72
-75
-76        <provider
-76-->[godot-lib.template_release.aar] /vercel/.gradle/caches/transforms-3/03841e6c35715a0e25c2c9da1ec91175/transformed/jetified-godot-lib.template_release/AndroidManifest.xml:24:9-32:20
-77            android:name="androidx.core.content.FileProvider"
-77-->[godot-lib.template_release.aar] /vercel/.gradle/caches/transforms-3/03841e6c35715a0e25c2c9da1ec91175/transformed/jetified-godot-lib.template_release/AndroidManifest.xml:25:13-62
-78            android:authorities="com.avalon.game.fileprovider"
-78-->[godot-lib.template_release.aar] /vercel/.gradle/caches/transforms-3/03841e6c35715a0e25c2c9da1ec91175/transformed/jetified-godot-lib.template_release/AndroidManifest.xml:26:13-64
-79            android:exported="false"
-79-->[godot-lib.template_release.aar] /vercel/.gradle/caches/transforms-3/03841e6c35715a0e25c2c9da1ec91175/transformed/jetified-godot-lib.template_release/AndroidManifest.xml:27:13-37
-80            android:grantUriPermissions="true" >
-80-->[godot-lib.template_release.aar] /vercel/.gradle/caches/transforms-3/03841e6c35715a0e25c2c9da1ec91175/transformed/jetified-godot-lib.template_release/AndroidManifest.xml:28:13-47
+68        <provider
+68-->[godot-lib.template_release.aar] /vercel/.gradle/caches/transforms-3/03841e6c35715a0e25c2c9da1ec91175/transformed/jetified-godot-lib.template_release/AndroidManifest.xml:24:9-32:20
+69            android:name="androidx.core.content.FileProvider"
+69-->[godot-lib.template_release.aar] /vercel/.gradle/caches/transforms-3/03841e6c35715a0e25c2c9da1ec91175/transformed/jetified-godot-lib.template_release/AndroidManifest.xml:25:13-62
+70            android:authorities="com.avalon.game.fileprovider"
+70-->[godot-lib.template_release.aar] /vercel/.gradle/caches/transforms-3/03841e6c35715a0e25c2c9da1ec91175/transformed/jetified-godot-lib.template_release/AndroidManifest.xml:26:13-64
+71            android:exported="false"
+71-->[godot-lib.template_release.aar] /vercel/.gradle/caches/transforms-3/03841e6c35715a0e25c2c9da1ec91175/transformed/jetified-godot-lib.template_release/AndroidManifest.xml:27:13-37
+72            android:grantUriPermissions="true" >
+72-->[godot-lib.template_release.aar] /vercel/.gradle/caches/transforms-3/03841e6c35715a0e25c2c9da1ec91175/transformed/jetified-godot-lib.template_release/AndroidManifest.xml:28:13-47
+73            <meta-data
+73-->[godot-lib.template_release.aar] /vercel/.gradle/caches/transforms-3/03841e6c35715a0e25c2c9da1ec91175/transformed/jetified-godot-lib.template_release/AndroidManifest.xml:29:13-31:64
+74                android:name="android.support.FILE_PROVIDER_PATHS"
+74-->[godot-lib.template_release.aar] /vercel/.gradle/caches/transforms-3/03841e6c35715a0e25c2c9da1ec91175/transformed/jetified-godot-lib.template_release/AndroidManifest.xml:30:17-67
+75                android:resource="@xml/godot_provider_paths" />
+75-->[godot-lib.template_release.aar] /vercel/.gradle/caches/transforms-3/03841e6c35715a0e25c2c9da1ec91175/transformed/jetified-godot-lib.template_release/AndroidManifest.xml:31:17-61
+76        </provider>
+77        <provider
+77-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:24:9-32:20
+78            android:name="androidx.startup.InitializationProvider"
+78-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:25:13-67
+79            android:authorities="com.avalon.game.androidx-startup"
+79-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:26:13-68
+80            android:exported="false" >
+80-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:27:13-37
 81            <meta-data
-81-->[godot-lib.template_release.aar] /vercel/.gradle/caches/transforms-3/03841e6c35715a0e25c2c9da1ec91175/transformed/jetified-godot-lib.template_release/AndroidManifest.xml:29:13-31:64
-82                android:name="android.support.FILE_PROVIDER_PATHS"
-82-->[godot-lib.template_release.aar] /vercel/.gradle/caches/transforms-3/03841e6c35715a0e25c2c9da1ec91175/transformed/jetified-godot-lib.template_release/AndroidManifest.xml:30:17-67
-83                android:resource="@xml/godot_provider_paths" />
-83-->[godot-lib.template_release.aar] /vercel/.gradle/caches/transforms-3/03841e6c35715a0e25c2c9da1ec91175/transformed/jetified-godot-lib.template_release/AndroidManifest.xml:31:17-61
+81-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:29:13-31:52
+82                android:name="androidx.profileinstaller.ProfileInstallerInitializer"
+82-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:30:17-85
+83                android:value="androidx.startup" />
+83-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:31:17-49
 84        </provider>
-85        <provider
-85-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:24:9-32:20
-86            android:name="androidx.startup.InitializationProvider"
-86-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:25:13-67
-87            android:authorities="com.avalon.game.androidx-startup"
-87-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:26:13-68
-88            android:exported="false" >
-88-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:27:13-37
-89            <meta-data
-89-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:29:13-31:52
-90                android:name="androidx.profileinstaller.ProfileInstallerInitializer"
-90-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:30:17-85
-91                android:value="androidx.startup" />
-91-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:31:17-49
-92        </provider>
-93
-94        <receiver
-94-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:34:9-52:20
-95            android:name="androidx.profileinstaller.ProfileInstallReceiver"
-95-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:35:13-76
-96            android:directBootAware="false"
-96-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:36:13-44
-97            android:enabled="true"
-97-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:37:13-35
-98            android:exported="true"
-98-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:38:13-36
-99            android:permission="android.permission.DUMP" >
-99-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:39:13-57
-100            <intent-filter>
-100-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:40:13-42:29
-101                <action android:name="androidx.profileinstaller.action.INSTALL_PROFILE" />
-101-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:41:17-91
-101-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:41:25-88
-102            </intent-filter>
-103            <intent-filter>
-103-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:43:13-45:29
-104                <action android:name="androidx.profileinstaller.action.SKIP_FILE" />
-104-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:44:17-85
-104-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:44:25-82
-105            </intent-filter>
-106            <intent-filter>
-106-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:46:13-48:29
-107                <action android:name="androidx.profileinstaller.action.SAVE_PROFILE" />
-107-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:47:17-88
-107-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:47:25-85
-108            </intent-filter>
-109            <intent-filter>
-109-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:49:13-51:29
-110                <action android:name="androidx.profileinstaller.action.BENCHMARK_OPERATION" />
-110-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:50:17-95
-110-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:50:25-92
-111            </intent-filter>
-112        </receiver>
-113    </application>
-114
-115</manifest>
+85
+86        <receiver
+86-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:34:9-52:20
+87            android:name="androidx.profileinstaller.ProfileInstallReceiver"
+87-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:35:13-76
+88            android:directBootAware="false"
+88-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:36:13-44
+89            android:enabled="true"
+89-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:37:13-35
+90            android:exported="true"
+90-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:38:13-36
+91            android:permission="android.permission.DUMP" >
+91-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:39:13-57
+92            <intent-filter>
+92-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:40:13-42:29
+93                <action android:name="androidx.profileinstaller.action.INSTALL_PROFILE" />
+93-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:41:17-91
+93-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:41:25-88
+94            </intent-filter>
+95            <intent-filter>
+95-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:43:13-45:29
+96                <action android:name="androidx.profileinstaller.action.SKIP_FILE" />
+96-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:44:17-85
+96-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:44:25-82
+97            </intent-filter>
+98            <intent-filter>
+98-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:46:13-48:29
+99                <action android:name="androidx.profileinstaller.action.SAVE_PROFILE" />
+99-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:47:17-88
+99-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:47:25-85
+100            </intent-filter>
+101            <intent-filter>
+101-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:49:13-51:29
+102                <action android:name="androidx.profileinstaller.action.BENCHMARK_OPERATION" />
+102-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:50:17-95
+102-->[androidx.profileinstaller:profileinstaller:1.3.1] /vercel/.gradle/caches/transforms-3/618293b988a94b2ad64fc8615e872ffd/transformed/jetified-profileinstaller-1.3.1/AndroidManifest.xml:50:25-92
+103            </intent-filter>
+104        </receiver>
+105    </application>
+106
+107</manifest>

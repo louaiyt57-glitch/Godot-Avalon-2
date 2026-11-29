@@ -516,10 +516,10 @@ func _attack_assist(heavy: bool) -> void:
 	d.y = 0.0
 	if d.length_squared() < 0.0001:
 		var yaw := model.rotation.y
-		d = Vector3(sin(yaw), 0.0, cos(yaw))
+		d = Vector3(-sin(yaw), 0.0, -cos(yaw))
 	else:
 		d = d.normalized()
-		model.rotation.y = atan2(d.x, d.z)
+		model.rotation.y = atan2(-d.x, -d.z)
 	var lunge := LUNGE_HEAVY if heavy else LUNGE_LIGHT
 	velocity.x = d.x * lunge
 	velocity.z = d.z * lunge
@@ -668,7 +668,7 @@ func touch_dash() -> void:
 	if d.length() < 0.1:
 		d = Vector3(-model.global_basis.z.x, 0, -model.global_basis.z.z)
 	tp_dir = d.normalized()
-	model.rotation.y = atan2(tp_dir.x, tp_dir.z)
+	model.rotation.y = atan2(-tp_dir.x, -tp_dir.z)
 	state = "tp"
 	state_time = TP_TIME
 	tp_fx_timer = 0.0
@@ -716,7 +716,7 @@ func _roll_state(delta: float) -> void:
 		velocity.y -= GRAVITY * delta
 	velocity.x = roll_dir.x * ROLL_SPEED * pow(clampf(state_time / 0.55, 0.0, 1.0), 0.65) + roll_dir.x * 1.5
 	velocity.z = roll_dir.z * ROLL_SPEED * pow(clampf(state_time / 0.55, 0.0, 1.0), 0.65) + roll_dir.z * 1.5
-	model.rotation.y = atan2(roll_dir.x, roll_dir.z)
+	model.rotation.y = atan2(-roll_dir.x, -roll_dir.z)
 	if state_time <= 0.0:
 		combat.end_roll()
 		state = "move"

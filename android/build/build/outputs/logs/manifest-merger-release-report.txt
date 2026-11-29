@@ -6,9 +6,9 @@ INJECTED from /vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.
 manifest
 ADDED from /vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:2:1-58:12
 MERGED from /vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:2:1-58:12
-INJECTED from /vercel/sandbox/repo/godot-avalon-2/android/build/src/release/AndroidManifest.xml:2:1-31:12
-INJECTED from /vercel/sandbox/repo/godot-avalon-2/android/build/src/release/AndroidManifest.xml:2:1-31:12
-INJECTED from /vercel/sandbox/repo/godot-avalon-2/android/build/src/release/AndroidManifest.xml:2:1-31:12
+INJECTED from /vercel/sandbox/repo/godot-avalon-2/android/build/src/release/AndroidManifest.xml:2:1-29:12
+INJECTED from /vercel/sandbox/repo/godot-avalon-2/android/build/src/release/AndroidManifest.xml:2:1-29:12
+INJECTED from /vercel/sandbox/repo/godot-avalon-2/android/build/src/release/AndroidManifest.xml:2:1-29:12
 MERGED from [godot-lib.template_release.aar] /vercel/.gradle/caches/transforms-3/03841e6c35715a0e25c2c9da1ec91175/transformed/jetified-godot-lib.template_release/AndroidManifest.xml:2:1-35:12
 MERGED from [androidx.fragment:fragment:1.7.1] /vercel/.gradle/caches/transforms-3/34ec294f6bdde40744063ea74c4e92c4/transformed/fragment-1.7.1/AndroidManifest.xml:2:1-7:12
 MERGED from [androidx.core:core-splashscreen:1.0.1] /vercel/.gradle/caches/transforms-3/dd89130c4a8ca50a04569d2aa68e9e1e/transformed/jetified-core-splashscreen-1.0.1/AndroidManifest.xml:17:1-24:12
@@ -72,7 +72,7 @@ application
 ADDED from /vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:18:5-56:19
 MERGED from /vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:18:5-56:19
 MERGED from /vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:18:5-56:19
-INJECTED from /vercel/sandbox/repo/godot-avalon-2/android/build/src/release/AndroidManifest.xml:13:5-30:19
+INJECTED from /vercel/sandbox/repo/godot-avalon-2/android/build/src/release/AndroidManifest.xml:11:5-28:19
 MERGED from [godot-lib.template_release.aar] /vercel/.gradle/caches/transforms-3/03841e6c35715a0e25c2c9da1ec91175/transformed/jetified-godot-lib.template_release/AndroidManifest.xml:9:5-33:19
 MERGED from [godot-lib.template_release.aar] /vercel/.gradle/caches/transforms-3/03841e6c35715a0e25c2c9da1ec91175/transformed/jetified-godot-lib.template_release/AndroidManifest.xml:9:5-33:19
 MERGED from [androidx.core:core:1.8.0] /vercel/.gradle/caches/transforms-3/245f1aa0863a677574781ac0a1900f6e/transformed/core-1.8.0/AndroidManifest.xml:24:5-89
@@ -103,7 +103,7 @@ MERGED from [androidx.startup:startup-runtime:1.1.1] /vercel/.gradle/caches/tran
 		ADDED from /vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:20:9-36
 		REJECTED from /vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:20:9-36
 	tools:replace
-		ADDED from /vercel/sandbox/repo/godot-avalon-2/android/build/src/release/AndroidManifest.xml:20:9-143
+		ADDED from /vercel/sandbox/repo/godot-avalon-2/android/build/src/release/AndroidManifest.xml:18:9-143
 	android:isGame
 		ADDED from /vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:23:9-30
 		REJECTED from /vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:23:9-30
@@ -124,7 +124,7 @@ MERGED from /vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xm
 MERGED from /vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:37:9-54:20
 REJECTED from /vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:49:13-53:29
 	tools:node
-		ADDED from /vercel/sandbox/repo/godot-avalon-2/android/build/src/release/AndroidManifest.xml:23:154-186
+		ADDED from /vercel/sandbox/repo/godot-avalon-2/android/build/src/release/AndroidManifest.xml:21:154-186
 	android:screenOrientation
 		ADDED from /vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:44:13-50
 		REJECTED from /vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:44:13-50
@@ -153,7 +153,7 @@ REJECTED from /vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.
 		ADDED from /vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:40:13-55
 		ADDED from /vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:40:13-55
 	tools:replace
-		ADDED from /vercel/sandbox/repo/godot-avalon-2/android/build/src/release/AndroidManifest.xml:23:58-153
+		ADDED from /vercel/sandbox/repo/godot-avalon-2/android/build/src/release/AndroidManifest.xml:21:58-153
 	android:name
 		ADDED from /vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:38:13-37
 intent-filter#action:name:android.intent.action.MAIN+category:name:android.intent.category.DEFAULT+category:name:android.intent.category.LAUNCHER
@@ -170,26 +170,6 @@ category#android.intent.category.LAUNCHER
 ADDED from /vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:52:17-77
 	android:name
 		ADDED from /vercel/sandbox/repo/godot-avalon-2/android/build/AndroidManifest.xml:52:27-74
-uses-feature#android.hardware.vulkan.level
-ADDED from /vercel/sandbox/repo/godot-avalon-2/android/build/src/release/AndroidManifest.xml:11:5-132
-	android:version
-		ADDED from /vercel/sandbox/repo/godot-avalon-2/android/build/src/release/AndroidManifest.xml:11:110-129
-	tools:node
-		ADDED from /vercel/sandbox/repo/godot-avalon-2/android/build/src/release/AndroidManifest.xml:11:19-39
-	android:required
-		ADDED from /vercel/sandbox/repo/godot-avalon-2/android/build/src/release/AndroidManifest.xml:11:85-109
-	android:name
-		ADDED from /vercel/sandbox/repo/godot-avalon-2/android/build/src/release/AndroidManifest.xml:11:40-84
-uses-feature#android.hardware.vulkan.version
-ADDED from /vercel/sandbox/repo/godot-avalon-2/android/build/src/release/AndroidManifest.xml:12:5-140
-	android:version
-		ADDED from /vercel/sandbox/repo/godot-avalon-2/android/build/src/release/AndroidManifest.xml:12:111-137
-	tools:node
-		ADDED from /vercel/sandbox/repo/godot-avalon-2/android/build/src/release/AndroidManifest.xml:12:19-39
-	android:required
-		ADDED from /vercel/sandbox/repo/godot-avalon-2/android/build/src/release/AndroidManifest.xml:12:87-110
-	android:name
-		ADDED from /vercel/sandbox/repo/godot-avalon-2/android/build/src/release/AndroidManifest.xml:12:40-86
 uses-sdk
 INJECTED from /vercel/sandbox/repo/godot-avalon-2/android/build/src/release/AndroidManifest.xml reason: use-sdk injection requested
 INJECTED from /vercel/sandbox/repo/godot-avalon-2/android/build/src/release/AndroidManifest.xml

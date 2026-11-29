@@ -3,6 +3,6 @@ entry_symbol = "avalon_init"
 compatibility_minimum = "4.3"
 
 [libraries]
-linux.debug.x86_64 = "res://plugins/bin/libavalon.linux.template_debug.so"
-linux.release.x86_64 = "res://plugins/bin/libavalon.linux.template_debug.so"
+linux.debug.x86_64 = "res://cpp/project/bin/libavalon.linux.template_debug.so"
+linux.release.x86_64 = "res://cpp/project/bin/libavalon.linux.template_debug.so"
 android.arm64 = "res://plugins/bin/libavalon.android.template_release.so"
