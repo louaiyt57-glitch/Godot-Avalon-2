@@ -127,22 +127,26 @@ const ENEMY_SPOTS := [
 	Vector3(22, 1, -18), Vector3(-8, 1, 18), Vector3(8, 1, 18),
 ]
 
-## One bestiary species per spawn point: the dungeon is a mixed menagerie now.
-## The dungeon is a prison: its garrison is animated skeleton warriors and
-## minions (KayKit CC0 rigs with real attack/idle clips), heavies are the
-## one-eyed cyclops and the cthulhu bruiser. The old animal menagerie read as
-## frozen props at the start of the game.
+## One bestiary species per spawn point. The dungeon is a prison and its whole
+## garrison is the KayKit skeleton family (warrior / minion / mage), because
+## those are the only rigs in the pack with a full clip set: walk, run, three
+## attacks, hit, dodge, awaken and death. The chibi cyclops and cthulhu that
+## used to stand here read as blown-up toys next to them, so they are gone.
 const SPECIES_SPOTS := [
-	"skeleton", "minion", "skeleton", "cyclops", "minion",
-	"skeleton", "minion", "cthulhu", "skeleton",
+	"skeleton", "minion", "skeleton", "minion", "minion",
+	"skeleton", "minion", "skeleton", "minion",
 ]
 
-## Out in the open world, a little further each time: bigger things live there.
+## Out in the open world, beyond the training maze: bigger things live there.
+## These used to sit at x 84..120 (inside the maze footprint, so the first
+## "skeleton" you met was a cartoon cactus) and then at x 146..158, which is
+## past the edge of the terrain collider: the only ground out there is the
+## desert in front of the maze, so that is where they stand now.
 const WILD_SPOTS := [
-	Vector3(84, 0, 6), Vector3(96, 0, -12), Vector3(80, 0, 30),
-	Vector3(108, 0, 16), Vector3(120, 0, -6), Vector3(92, 0, 44),
+	Vector3(50, 0, -20), Vector3(50, 0, 0), Vector3(50, 0, 20),
+	Vector3(50, 0, 40), Vector3(40, 0, 60), Vector3(30, 0, 80),
 ]
-const WILD_SPECIES := ["fox", "tiger", "bear", "cactus", "crab", "gorilla"]
+const WILD_SPECIES := ["wolf", "fox", "boar", "bear", "tiger", "spider"]
 
 func _ready() -> void:
 	# Interpolation is opt-in per subtree: only the player (and its camera) turns it
@@ -604,6 +608,14 @@ func _spawn_player() -> void:
 	touch_layer.set_script(TouchUi)
 	add_child(touch_layer)
 
+func _ground_y(p: Vector3, fallback: float) -> float:
+	var space := get_world_3d().direct_space_state
+	if space == null:
+		return fallback
+	var q := PhysicsRayQueryParameters3D.create(Vector3(p.x, 60.0, p.z), Vector3(p.x, -20.0, p.z))
+	var hit: Dictionary = space.intersect_ray(q)
+	return hit.position.y if hit else fallback
+
 func _spawn_enemies() -> void:
 	var spots := enemy_spots()
 	for i in spots.size():
@@ -612,7 +624,10 @@ func _spawn_enemies() -> void:
 		if open_world == null:
 			break
 		var p: Vector3 = WILD_SPOTS[i]
-		p.y = open_world.height_at(p.x, p.z) + 0.2
+		# height_at() is a coarse heightfield: on a slope it can sit a metre
+		# under the real floor and the body spawns inside the hill and sinks.
+		# Drop a ray on the actual collision surface and stand on that.
+		p.y = _ground_y(p, open_world.height_at(p.x, p.z) + 0.2) + 0.25
 		# the last two wild spawns are field bosses, the rest are normal game
 		_spawn_knight(p, WILD_SPECIES[i % WILD_SPECIES.size()], i >= WILD_SPOTS.size() - 2)
 	_spawn_biomes()
@@ -646,7 +661,7 @@ func _spawn_biomes() -> void:
 	for i in 4:
 		var a := TAU * float(i) / 4.0
 		_spawn_knight(Vector3(300.0 + cos(a) * 22.0, 0.0, sin(a) * 22.0), "skeleton")
-	_spawn_knight(Vector3(300.0, 0.0, -46.0), "cyclops", true)
+	_spawn_knight(Vector3(300.0, 0.0, -46.0), "lich", true)
 
 func _spawn_knight(pos: Vector3, kind := "", elite := false) -> Node3D:
 	var e: Node3D = enemy_pool.acquire()

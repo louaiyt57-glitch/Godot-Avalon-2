@@ -196,10 +196,24 @@ func _physics_process(delta: float) -> void:
 	match state:
 		"idle":
 			if dist < SIGHT_RANGE:
+				if not _awoken and actor != null and actor.has_method("has_clip") and actor.has_clip("spawn"):
+					# Skeletons push themselves up off the floor the first time
+					# they notice you instead of snapping straight into a chase.
+					_awoken = true
+					state = "awaken"
+					state_time = 0.9
+				else:
+					state = "chase"
+		"awaken":
+			state_time -= delta
+			velocity.x = 0
+			velocity.z = 0
+			if state_time <= 0.0:
 				state = "chase"
 		"chase":
 			if dist < ATTACK_RANGE:
 				state = "windup"
+				_swing += 1
 				state_time = 0.7
 			elif dist < SIGHT_RANGE:
 				var d := to_p.normalized()
@@ -279,21 +293,29 @@ var knockback := Vector3.ZERO
 var home := Vector3.ZERO
 var death_tween: Tween
 
+const ATTACK_CLIPS := ["attack", "attack_alt", "attack_thrust"]
+var _swing := 0
+var _awoken := false
+
 func _update_anim() -> void:
 	if actor == null:
 		return
 	var speed := Vector2(velocity.x, velocity.z).length()
 	match state:
+		"awaken":
+			actor.play("spawn", 0.15, 1.0)
 		"chase":
-			actor.play("HumanArmature|Run" if speed > 1.5 else "HumanArmature|Walking", 0.2, 1.15)
+			actor.play("run" if speed > 1.5 else "walk", 0.2, 1.15)
 		"windup", "attack", "recover":
-			actor.play("HumanArmature|Run_swordAttack", 0.12, 1.0)
+			# The swing clip is chosen once per attack, so a three-hit combo
+			# alternates chop / diagonal slice / stab instead of the same swing.
+			actor.play(ATTACK_CLIPS[_swing % ATTACK_CLIPS.size()], 0.12, 1.0)
 		"stagger":
-			actor.play("HumanArmature|Roll", 0.08, 1.4)
+			actor.play("hurt", 0.08, 1.2, true)
 		"dead":
-			actor.play("HumanArmature|Death", 0.1, 1.0)
+			actor.play("death", 0.1, 1.0, true)
 		_:
-			actor.play("HumanArmature|Idle", 0.25, 1.0)
+			actor.play("idle", 0.25, 1.0)
 
 ## Hits go into the C++ ledger as plain structs; the game merges them per
 ## target and shows one pooled number a frame instead of one node per hit.
@@ -320,7 +342,7 @@ func _game() -> Node:
 func _die() -> void:
 	state = "dead"
 	if actor != null:
-		actor.play("HumanArmature|Death", 0.1)
+		actor.play("death", 0.1, 1.0, true)
 	collision_layer = 0
 	remove_from_group("enemies")
 	defeated.emit()
@@ -334,8 +356,14 @@ func _die() -> void:
 	if death_tween != null and death_tween.is_valid():
 		death_tween.kill()
 	death_tween = create_tween()
-	death_tween.tween_property(model, "rotation_degrees:x", -90.0, 0.6)
-	death_tween.tween_interval(2.0)
+	if actor != null and actor.has_method("has_clip") and actor.has_clip("death"):
+		# The rig already falls over in its own Death clip; rotating the whole
+		# body on top of that used to bury the corpse through the floor.
+		death_tween.tween_interval(1.3)
+		death_tween.tween_property(model, "position:y", model.position.y - 0.5, 1.6)
+	else:
+		death_tween.tween_property(model, "rotation_degrees:x", -90.0, 0.6)
+		death_tween.tween_interval(2.0)
 	death_tween.tween_method(_set_transparency, 0.0, 1.0, 1.5)
 	death_tween.tween_callback(_finish_death)
 
@@ -366,6 +394,7 @@ func on_pool_acquire() -> void:
 	hp = max_hp
 	state = "idle"
 	state_time = 0.0
+	_swing = 0
 	velocity = Vector3.ZERO
 	knockback = Vector3.ZERO
 	player = null
@@ -379,7 +408,7 @@ func on_pool_acquire() -> void:
 	if core != null:
 		core.reset(poise_max)
 	if actor != null:
-		actor.play("HumanArmature|Idle", 0.1)
+		actor.play("idle", 0.1)
 	if not is_in_group("enemies"):
 		add_to_group("enemies")
 	collision_layer = Layers.ACTOR

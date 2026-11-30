@@ -2,6 +2,33 @@
 
 All notable, player-facing changes to Avalon II. Newest first.
 
+## Unreleased — the dungeon garrison is skeletons, and they move right
+
+### Fixed
+- `scripts/monster_model.gd`: the clip resolver guessed by substring, so a walk
+  request landed on **Running_A** and a dodge roll landed on
+  **1H_Melee_Attack_Jump_Chop**; a poise break and a death played nothing
+  sensible on any non-knight rig. It now maps canonical names (idle, walk, run,
+  attack, attack_alt, attack_thrust, hurt, dodge, death, spawn, cast) onto the
+  real clips in order, and `has_clip()` reports what a rig can actually do.
+- `scripts/enemy.gd`: enemies **wake up**. The first time a skeleton sees you it
+  plays `Skeletons_Awaken_Floor` for 0.9 s before it stands and chases; melee
+  swings now cycle chop / diagonal slice / stab; a poise break plays `Hit_A`.
+- `scripts/enemy.gd`: a rig with its own death clip is no longer also rotated
+  -90°, which buried the corpse through the floor. It falls on its own, then
+  sinks and fades.
+
+### Removed
+- The chibi cyclops and the cthulhu bruiser are gone from every dungeon spawn.
+  The nine garrison spots are now skeleton / minion only, and the town's elite
+  guard is a lich (`Skeleton_Mage`) instead of the cyclops.
+
+### Checks
+- `probe_monster`: walk→Walking_A, run→Running_A, dodge→Dodge_Forward,
+  attack→1H_Melee_Attack_Chop, alt→Slice_Diagonal, thrust→Stab, hurt→Hit_A,
+  death→Death_A, spawn→Skeletons_Awaken_Floor; idle→awaken→chase observed on a
+  live skeleton; `RESULT fails=0`.
+
 ## Unreleased — a title screen to start from
 
 ### Added

@@ -82,31 +82,73 @@ func _bounds(n: Node3D) -> AABB:
 			merged = merged.merge(ab)
 	return merged
 
-## Maps the knight clip names the enemy logic asks for onto whatever the
-## creature actually ships ("Walking", "Walk", "Run", "Attack", "Dying", ...).
-func play(clip: String, blend := 0.2, speed := 1.0) -> void:
+## Canonical names the game logic asks for, each with the clips it prefers in
+## order. KayKit's skeleton pack (95 clips) is the reference: Walking_A and
+## Dodge_Forward exist, so guessing by substring sent a walk to Running_A and a
+## dodge roll to a jump chop.
+const ALIASES := {
+	"idle": ["idle"],
+	"walk": ["walking_a", "walking_b", "walking", "walk_a", "walk"],
+	"run": ["running_a", "running", "run"],
+	"attack": ["1h_melee_attack_chop", "melee_attack_chop", "attack_chop", "attack"],
+	"attack_alt": ["1h_melee_attack_slice_diagonal", "1h_melee_attack_slice_horizontal",
+		"1h_melee_attack_chop", "attack"],
+	"attack_thrust": ["1h_melee_attack_stab", "1h_melee_attack_chop", "attack"],
+	"heavy": ["2h_melee_attack_chop", "2h_melee_attack_slice", "1h_melee_attack_chop", "attack"],
+	"hurt": ["hit_a", "hit_b", "hit"],
+	"dodge": ["dodge_forward", "dodge_backward", "roll", "jump"],
+	"death": ["death_a", "death_b", "dying", "death", "die"],
+	"spawn": ["skeletons_awaken_floor", "awaken", "spawn"],
+	"cast": ["spellcast_long", "spellcast", "1h_ranged_shoot"],
+}
+
+## Maps a canonical name (idle, walk, run, attack, hurt, dodge, death, spawn)
+## onto whatever the loaded creature actually ships.
+func play(clip: String, blend := 0.2, speed := 1.0, restart := false) -> void:
 	if ap == null:
 		return
-	var want := clip.split("|")[-1].to_lower()
-	var pick := ""
-	if _clips.has(want):
-		pick = _clips[want]
-	elif want.contains("attack"):
-		pick = _find(["attack", "bite", "hit", "melee", "punch"])
-	elif want.contains("death"):
-		pick = _find(["dying", "death", "die"])
-	elif want.contains("roll"):
-		pick = _find(["roll", "jump", "run"])
-	elif want.contains("run") or want.contains("walk"):
-		pick = _find(["run", "walk", "move", "fly"])
-	else:
-		pick = _find(["idle", "stand"])
-	if pick == "" or pick == _current:
+	var pick := _resolve(clip.split("|")[-1].to_lower())
+	if pick == "":
+		return
+	if pick == _current and not restart:
 		return
 	_current = pick
 	ap.play(pick, blend, speed)
+	if restart:
+		ap.seek(0.0, true)
 	if stepper != null:
 		stepper.kick()
+
+## Does this creature ship a usable clip for the given canonical name?
+func has_clip(clip: String) -> bool:
+	return _resolve(clip) != ""
+
+func _resolve(want: String) -> String:
+	if ALIASES.has(want):
+		for k: String in ALIASES[want]:
+			if _clips.has(k):
+				return _clips[k]
+		for k: String in ALIASES[want]:
+			var loose := _find([k])
+			if loose != "":
+				return loose
+	if _clips.has(want):
+		return _clips[want]
+	# Any other rig: fall back to the old substring hunt, in a safe order so a
+	# "walk" request can never land on a running or jumping clip first.
+	if want.contains("attack") or want.contains("bite"):
+		return _find(["melee_attack", "attack", "bite", "punch"])
+	if want.contains("death"):
+		return _find(["dying", "death", "die"])
+	if want.contains("hurt") or want.contains("stagger"):
+		return _find(["hit_a", "hit"])
+	if want.contains("roll") or want.contains("dodge"):
+		return _find(["dodge", "roll"])
+	if want.contains("walk"):
+		return _find(["walking", "walk"])
+	if want.contains("run"):
+		return _find(["running", "run"])
+	return _find(["idle", "stand"])
 
 ## Correct the scaling from the real placed transforms. A few packs nest the
 ## mesh under a scaled parent, which the offline AABB walk cannot see; doing it
