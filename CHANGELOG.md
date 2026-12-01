@@ -338,3 +338,10 @@ All notable, player-facing changes to Avalon II. Newest first.
   upgrade, death → bloodstain → respawn → reclaim, no stacked bloodstains, a
   900-frame soak with quality-tier cycling, and every script parsing.
   Result: 0 failures.
+
+## Unreleased
+- Fog gate before the boss arena (`scripts/fog_gate.gd`, spawned in
+  `game.gd` `_spawn_fog_gate`): a 60 m breathing mist wall on the arena's
+  south edge. Walk in and it seals behind you; only VHARAK's death dissolves
+  it. One box collider plus one unshaded translucent slab, no lights.
+- Checks: `probe_foggate` 10/10, `probe_monster` and `probe_boss` fail=0.

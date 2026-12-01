@@ -769,6 +769,19 @@ func _spawn_boss() -> void:
 	add_child(boss)
 	boss.engaged.connect(_on_boss_engaged)
 	boss.defeated.connect(report_victory)
+	_spawn_fog_gate()
+
+## The mist wall across the arena's south edge: crossing it seals the fight in,
+## and only the boss's death dissolves it. A new boss spawns a fresh gate.
+func _spawn_fog_gate() -> void:
+	for old in get_tree().get_nodes_in_group("fog_gate"):
+		old.queue_free()
+	var gate := Node3D.new()
+	gate.set_script(preload("res://scripts/fog_gate.gd"))
+	var boss_pos: Vector3 = world_info.get("boss", Vector3(0, 1, 34))
+	gate.position = Vector3(boss_pos.x, 0.0, boss_pos.z - 14.0)
+	add_child(gate)
+	gate.setup(60.0, boss)
 
 func _on_boss_engaged() -> void:
 	boss_bar_bg.visible = true
