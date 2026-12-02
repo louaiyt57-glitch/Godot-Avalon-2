@@ -2,6 +2,16 @@
 
 All notable, player-facing changes to Avalon II. Newest first.
 
+## Unreleased — a boss announces itself
+
+### Added
+- `scripts/boss_intro.gd` (new) — souls-style boss card. Crossing into the
+  arena now slides two black letterbox bars over the screen and fades in
+  **VHARAK, THE ASHEN WYRM** above a thin blood-red rule with «زعيم الساحة»
+  under it. The bars retreat after 2.2 s and leave the HP bar carrying the
+  fight; the card tears down at once if the wyrm dies (or you do), and touch
+  passes through it so the first roll of the fight still lands.
+
 ## Unreleased — the dungeon garrison is skeletons, and they move right
 
 ### Fixed
@@ -338,3 +348,10 @@ All notable, player-facing changes to Avalon II. Newest first.
   upgrade, death → bloodstain → respawn → reclaim, no stacked bloodstains, a
   900-frame soak with quality-tier cycling, and every script parsing.
   Result: 0 failures.
+
+## Unreleased
+- Fog gate before the boss arena (`scripts/fog_gate.gd`, spawned in
+  `game.gd` `_spawn_fog_gate`): a 60 m breathing mist wall on the arena's
+  south edge. Walk in and it seals behind you; only VHARAK's death dissolves
+  it. One box collider plus one unshaded translucent slab, no lights.
+- Checks: `probe_foggate` 10/10, `probe_monster` and `probe_boss` fail=0.
