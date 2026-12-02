@@ -98,6 +98,7 @@ var target_label: Label
 var lock_reticle
 var boss_bar_fill: ColorRect
 var boss_bar_title: Label
+var boss_intro: Control
 var overlay: ColorRect
 var overlay_label: Label
 var estus_label: Label
@@ -327,6 +328,8 @@ func report_player_death() -> void:
 		return
 	game_over = true
 	show_overlay("YOU DIED", Color(0.55, 0.08, 0.08))
+	if boss_intro != null:
+		boss_intro.finish_now()
 	# let the death animation finish before freezing the world behind the menu
 	await get_tree().create_timer(1.5).timeout
 	_drop_souls()
@@ -411,6 +414,8 @@ func report_victory() -> void:
 	# The victory overlay freezes the HUD update, so drop the bar here too.
 	boss_bar_bg.visible = false
 	boss_bar_title.visible = false
+	if boss_intro != null:
+		boss_intro.finish_now()
 	if quests != null:
 		quests.on_boss()
 	show_overlay("GREAT ENEMY FELLED", Color(0.75, 0.6, 0.2))
@@ -786,6 +791,8 @@ func _spawn_fog_gate() -> void:
 func _on_boss_engaged() -> void:
 	boss_bar_bg.visible = true
 	boss_bar_title.visible = true
+	if boss_intro != null:
+		boss_intro.play(boss_bar_title.text)
 
 # ---------------------------------------------------------------- UI
 
@@ -889,6 +896,11 @@ func _build_ui() -> void:
 	boss_bar_title.add_theme_color_override("font_color", Color(0.95, 0.86, 0.72))
 	boss_bar_title.visible = false
 	ui.add_child(boss_bar_title)
+	# Souls boss card: letterbox + name reveal on engage, then it hands the
+	# screen back to the HP bar. Input passes straight through it.
+	boss_intro = Control.new()
+	boss_intro.set_script(preload("res://scripts/boss_intro.gd"))
+	ui.add_child(boss_intro)
 
 	# Target bar: sits just under the stamina strip and follows whatever enemy
 	# was hit last or is locked on, so "how much is left" is always readable.

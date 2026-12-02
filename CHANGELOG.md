@@ -2,6 +2,16 @@
 
 All notable, player-facing changes to Avalon II. Newest first.
 
+## Unreleased — a boss announces itself
+
+### Added
+- `scripts/boss_intro.gd` (new) — souls-style boss card. Crossing into the
+  arena now slides two black letterbox bars over the screen and fades in
+  **VHARAK, THE ASHEN WYRM** above a thin blood-red rule with «زعيم الساحة»
+  under it. The bars retreat after 2.2 s and leave the HP bar carrying the
+  fight; the card tears down at once if the wyrm dies (or you do), and touch
+  passes through it so the first roll of the fight still lands.
+
 ## Unreleased — the dungeon garrison is skeletons, and they move right
 
 ### Fixed
