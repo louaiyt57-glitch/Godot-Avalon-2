@@ -8,6 +8,12 @@ const GRAVITY := 22.0
 const CHASE_SPEED := 3.4
 const ATTACK_RANGE := 2.2
 const SIGHT_RANGE := 20.0
+## A blow into the back the knight has turned away from lands 90% harder and
+## always breaks poise. BACKSTAB_DOT is the cosine of the last 20° behind each
+## shoulder — everything further back is fair game.
+const BACKSTAB_MULT := 1.9
+const BACKSTAB_DOT := -0.34
+const BACKSTAB_STUN := 1.1
 
 const Bestiary := preload("res://scripts/bestiary.gd")
 
@@ -255,7 +261,7 @@ func _physics_process(delta: float) -> void:
 				body_mat.emission_energy_multiplier = 0.0
 				state = "chase"
 
-	if to_p.length() > 0.01 and state != "dead":
+	if to_p.length() > 0.01 and state != "dead" and not _committed():
 		model.rotation.y = lerp_angle(model.rotation.y, atan2(to_p.x, to_p.z), 8.0 * delta)
 	if not moving:
 		velocity.x = move_toward(velocity.x, 0, 20 * delta)
@@ -267,13 +273,43 @@ func _physics_process(delta: float) -> void:
 func _try_hit_player() -> void:
 	if player == null or not is_instance_valid(player):
 		return
-	if global_position.distance_to(player.global_position) < ATTACK_RANGE + 0.6:
-		if player.has_method("take_hit"):
+	var to_p: Vector3 = player.global_position - global_position
+	to_p.y = 0.0
+	if to_p.length() < ATTACK_RANGE + 0.6:
+		# The swing covers the arc the knight was facing when it committed, so a
+		# roll behind the shoulders leaves the blade in empty air — that miss is
+		# the opening the backstab is built on.
+		var fwd: Vector3 = model.global_transform.basis.z
+		fwd.y = 0.0
+		var faces: bool = to_p.length() < 0.05 or fwd.normalized().dot(to_p.normalized()) > -0.15
+		if faces and player.has_method("take_hit"):
 			player.take_hit(damage, global_position)
+
+## A committed swing (or a stagger) locks the body's facing: that is the beat
+## the player rolls through to get behind the shoulders for a backstab.
+func _committed() -> bool:
+	return state in ["awaken", "windup", "attack", "recover", "stagger"]
+
+## True when the attacker stands behind the last direction this body faced.
+## Enemy rigs front +Z (their yaw is atan2(x, z) toward the player), so the
+## dot of the model basis and the direction to the attacker does the test.
+func is_behind(from: Vector3) -> bool:
+	if state == "dead" or model == null:
+		return false
+	var fwd: Vector3 = model.global_transform.basis.z
+	fwd.y = 0.0
+	var to_src: Vector3 = from - global_position
+	to_src.y = 0.0
+	if fwd.length_squared() < 0.0001 or to_src.length_squared() < 0.0001:
+		return false
+	return fwd.normalized().dot(to_src.normalized()) < BACKSTAB_DOT
 
 func take_hit(dmg: float, from: Vector3) -> void:
 	if state == "dead":
 		return
+	var backstab := is_behind(from)
+	if backstab:
+		dmg *= BACKSTAB_MULT
 	var broke := false
 	if core != null:
 		hp -= dmg * core.damage_multiplier()
@@ -282,9 +318,15 @@ func take_hit(dmg: float, from: Vector3) -> void:
 		hp -= dmg
 	knockback = (global_position - from).normalized() * 2.5
 	var dealt: float = dmg * (core.damage_multiplier() if core != null else 1.0)
-	_spawn_damage(dealt, dmg >= 36.0)
+	if backstab:
+		_sfx("hit_heavy", randf_range(0.78, 0.84))
+	_spawn_damage(dealt, backstab or dmg >= 36.0)
 	if hp <= 0.0:
 		_die()
+	elif backstab:
+		# The point lands where there is no shield: poise is gone outright.
+		state = "stagger"
+		state_time = maxf(state_time, BACKSTAB_STUN)
 	elif broke:
 		state = "stagger"
 		state_time = core.get_stun_left()

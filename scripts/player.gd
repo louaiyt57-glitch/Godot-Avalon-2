@@ -978,8 +978,14 @@ func _melee_hit(reach: float, dmg: float) -> void:
 				hits.push_back(i)
 	var landed := false
 	for i in hits:
+		var back: bool = targets[i].has_method("is_behind") and targets[i].is_behind(global_position)
 		targets[i].take_hit(dmg, global_position)
-		hit_sparks(targets[i].global_position + Vector3(0, 1.0, 0), Color(1.0, 0.8, 0.4))
+		if back:
+			# A backstab reads as its own hit: blood-red sparks at the spine,
+			# not the usual gold ones in front of the face.
+			hit_sparks(targets[i].global_position + Vector3(0, 1.2, 0), Color(1.0, 0.28, 0.2))
+		else:
+			hit_sparks(targets[i].global_position + Vector3(0, 1.0, 0), Color(1.0, 0.8, 0.4))
 		focus_target = targets[i]
 		landed = true
 	if landed:

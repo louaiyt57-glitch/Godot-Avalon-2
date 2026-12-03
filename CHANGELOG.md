@@ -2,6 +2,23 @@
 
 All notable, player-facing changes to Avalon II. Newest first.
 
+## Unreleased — a blow into the back
+
+### Added
+- Backstabs (`scripts/enemy.gd`): a sword hit that reaches the back a knight
+  has turned away from lands **1.9×** the damage, always breaks poise (a
+  1.1 s stagger), plays the heavy hit at a lower pitch, and throws blood-red
+  sparks at the spine instead of the usual gold ones (`scripts/player.gd`).
+
+### Changed
+- `scripts/enemy.gd`: the body locks its facing while committed — awaken,
+  windup, attack, recover and stagger. Before, a knight kept pivoting
+  mid-swing, so stepping behind its shoulders bought nothing; now that
+  turn-around is the window the backstab is built on.
+- `scripts/enemy.gd`: a swing only covers the arc the knight was facing when
+  it committed, so rolling behind a swing leaves the blade in empty air
+  instead of striking through the knight's own back.
+
 ## Unreleased — a boss announces itself
 
 ### Added
