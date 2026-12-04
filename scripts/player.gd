@@ -23,6 +23,16 @@ const CAST_STAMINA := 4.0
 const HITSTOP_LIGHT := 0.05
 const HITSTOP_HEAVY := 0.08
 
+# Guard: hold the blade across the body. A hit that lands on the front costs
+# stamina and bleeds through at a quarter; run out of stamina and the guard
+# breaks, the blow lands whole and the arms are down for over a second.
+const GUARD_SCALE := 0.25
+const GUARD_STAMINA_PER_DMG := 1.7
+const GUARD_ARC_DOT := 0.15
+const GUARD_MIN_STAMINA := 4.0
+const GUARD_MOVE_SCALE := 0.5
+const GUARD_BREAK_TIME := 1.1
+
 const WEAPON_NAMES := ["SWORD", "PISTOL", "SORCERY"]
 const WeaponAnims := preload("res://scripts/weapon_anims.gd")
 
@@ -47,6 +57,12 @@ var _ward_until := -100.0
 var _trinity_hits := {}
 var _trinity_ready := false
 var _charged_hit := false
+
+## Guard (hold). guard_held is the input, guarding the stance: attacks, rolls
+## and teleports drop guard_held so the button has to be pressed again.
+var guarding := false
+var guard_held := false
+var _guard_break_until := -100.0
 
 func now_s() -> float:
 	return Time.get_ticks_msec() / 1000.0
@@ -398,6 +414,41 @@ const BUFFER_WINDOW := 0.28
 func touch_move(dir: Vector2) -> void:
 	touch_iv = dir.limit_length(1.0)
 
+## Hold to raise the blade guard; release to drop it.
+func touch_guard(on: bool) -> void:
+	set_guard(on)
+
+func set_guard(on: bool) -> void:
+	guard_held = on
+	if not on:
+		guarding = false
+		return
+	if state != "move" or now_s() < _guard_break_until or stamina < GUARD_MIN_STAMINA:
+		guarding = false
+		return
+	guarding = true
+	_play("Guard", 0.12)
+
+func _drop_guard() -> void:
+	guarding = false
+	guard_held = false
+
+## True when the blow arrives from the half-circle the player is facing.
+func _front_hit(from: Vector3) -> bool:
+	var to_att := from - global_position
+	to_att.y = 0.0
+	if to_att.length_squared() < 0.0001:
+		return false
+	var yaw := model.rotation.y if model != null else 0.0
+	var front := Vector3(-sin(yaw), 0.0, -cos(yaw))
+	return front.dot(to_att.normalized()) > GUARD_ARC_DOT
+
+func _spend_stamina(raw: float) -> void:
+	if combat != null:
+		combat.drain_stamina(raw)
+	else:
+		_stamina_fallback = maxf(0.0, _stamina_fallback - raw)
+
 func touch_roll() -> void:
 	if state == "move" and stamina >= roll_cost():
 		_start_roll(touch_iv)
@@ -472,6 +523,12 @@ func _physics_process(delta: float) -> void:
 	elif Input.is_key_pressed(KEY_3): _select_weapon(2)
 	if Input.is_key_pressed(KEY_Q) and state == "move":
 		_toggle_lock_on()
+	# Hold C to guard. Committed actions (roll, attack, drink) drop the stance.
+	var want_guard := Input.is_key_pressed(KEY_C)
+	if want_guard != guard_held:
+		set_guard(want_guard)
+	if state != "move":
+		guarding = false
 
 	match state:
 		"move":
@@ -620,6 +677,8 @@ func _flush_buffer() -> void:
 	buffer_time = 0.0
 
 func _move_state(delta: float) -> void:
+	if guard_held and not guarding and now_s() >= _guard_break_until and stamina >= GUARD_MIN_STAMINA:
+		guarding = true
 	var iv := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 	if Input.is_key_pressed(KEY_A): iv.x -= 1
 	if Input.is_key_pressed(KEY_D): iv.x += 1
@@ -630,6 +689,10 @@ func _move_state(delta: float) -> void:
 	# Running costs nothing: the stamina bar is for fighting and dodging.
 	var sprinting := Input.is_key_pressed(KEY_SHIFT) or touch_sprint
 	sprinting = sprinting and iv != Vector2.ZERO
+	# With the blade up the player shuffles: half speed, no sprint.
+	if guarding:
+		sprinting = false
+		iv *= GUARD_MOVE_SCALE
 
 	# All kinematics (gravity, acceleration, facing, move_and_slide) run in C++.
 	var planar := 0.0
@@ -642,7 +705,10 @@ func _move_state(delta: float) -> void:
 	if motor != null:
 		motor.tick(delta, smooth_iv, sprinting, locked_target)
 		planar = Vector2(velocity.x, velocity.z).length()
-	_update_locomotion(planar)
+	if guarding:
+		_play("Guard", 0.12)
+	else:
+		_update_locomotion(planar)
 
 	if Input.is_key_pressed(KEY_SPACE) and stamina >= ROLL_COST:
 		_start_roll(iv)
@@ -705,6 +771,7 @@ func _basis_yaw() -> Basis:
 func _start_roll(iv: Vector2) -> void:
 	if not combat.try_spend_stamina(roll_cost()):
 		return
+	_drop_guard()
 	combat.start_roll()
 	state = "roll"
 	state_time = 0.55
@@ -744,6 +811,7 @@ func touch_dash() -> void:
 		return
 	if not teleport.try_use():
 		return
+	_drop_guard()
 	combat.try_spend_stamina(TP_COST)
 	combat.start_roll()  # i-frames for the whole blink
 	var d := Vector3(touch_iv.x, 0, touch_iv.y)
@@ -841,6 +909,7 @@ func refresh_stats() -> void:
 
 func _start_attack(heavy: bool) -> bool:
 	_charged_hit = false
+	_drop_guard()
 	if weapon == 2:
 		if not combat.try_spend_focus(CAST_FOCUS * sk("focus_cost_scale", 1.0), CAST_STAMINA):
 			blocked_at = Time.get_ticks_msec()
@@ -1174,16 +1243,36 @@ func take_hit(dmg: float, from: Vector3) -> void:
 		return
 	if now_s() < _ward_until:
 		dmg *= 1.0 - sk("ward_reduction_bonus", 0.0)
+	# Guard: a front blow is soaked by the blade for stamina. If the bar cannot
+	# pay, the guard breaks instead and the whole blow lands.
+	var blocked := false
+	if guarding and state == "move" and _front_hit(from):
+		var cost := dmg * GUARD_STAMINA_PER_DMG
+		if stamina > cost:
+			_spend_stamina(cost)
+			dmg *= GUARD_SCALE
+			blocked = true
+			_sfx("hit", 1.35, 0.7)
+		else:
+			_spend_stamina(stamina)
+			_drop_guard()
+			_guard_break_until = now_s() + GUARD_BREAK_TIME
+			_sfx("hit_heavy", 0.72, 0.9)
+			if motor != null:
+				motor.add_shake(0.9)
 	hp -= dmg
 	hp = maxf(hp, 0.0)  # never display or store negative health
-	if motor != null:
+	if not blocked and motor != null:
 		motor.add_shake(0.5)
 	if hp <= 0.0:
 		_die()
 		return
 	var push := (global_position - from).normalized()
-	velocity.x += push.x * 4.0
-	velocity.z += push.z * 4.0
+	var shove := 1.2 if blocked else 4.0
+	velocity.x += push.x * shove
+	velocity.z += push.z * shove
+	if blocked:
+		return
 	_play("Hit_Chest", 0.05)
 	# restore the movement animation once the hit flinch blend is done
 	var tree := get_tree()
@@ -1204,6 +1293,7 @@ func _sfx(key: String, pitch: float = 1.0, gain: float = 0.9) -> void:
 
 
 func _die() -> void:
+	_drop_guard()
 	_sfx("death", 1.0)
 	state = "dead"
 	dead_immune = true

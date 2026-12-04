@@ -1,3 +1,26 @@
+## Unreleased — the blade raised
+
+### Added
+- Guard (`scripts/player.gd`): hold **C** (or the **GRD** button on touch) to
+  raise the sword across the chest. A blow that lands on the front is cut to
+  **25%** and spends stamina at `1.7 ×` the incoming damage; a blow from the
+  back ignores the blade entirely and lands whole.
+- Guard break: if the stamina bar cannot pay for a block, the guard shatters
+  instead — the blow lands at full damage, the stance drops, and the blade
+  cannot be raised again for 1.1 s.
+- `scripts/weapon_anims.gd`: a looping `Guard` clip (braced blade, slow
+  breathing) authored on the mannequin's own bones; `scripts/touch_ui.gd` gains
+  the held `GRD` button, tracked by finger index so sliding off it still lowers
+  the blade.
+- A block trades health for stamina: a 40-damage knight swing costs 68
+  stamina, so two or three blocks empty a full bar — the roll stays the safe
+  answer and the guard is the greedy one.
+
+### Changed
+- `scripts/player.gd`: rolling, attacking, teleporting or dying drops the
+  guard, and movement under guard is half speed with no sprint — the stance is
+  a commitment, not a free aura.
+
 # Changelog
 
 All notable, player-facing changes to Avalon II. Newest first.

@@ -60,6 +60,22 @@ const CLIPS := {
 			HAND_R: [[0.0, Vector3(0, 0, -18)], [0.1, Vector3(0, 0, 10)], [0.34, Vector3(0, 0, 0)]],
 		},
 	},
+	## Held guard: the blade is up across the chest and the player breathes
+	## behind it. Loops, so the stance stays up for as long as C is held.
+	"Guard": {
+		"length": 1.2,
+		"loop": true,
+		"bones": {
+			SPINE2: [[0.0, Vector3(2, 0, 0)], [0.6, Vector3(4, 0, 0)], [1.2, Vector3(2, 0, 0)]],
+			SPINE3: [[0.0, Vector3(-3, -10, 0)], [0.6, Vector3(-4, -10, 0)], [1.2, Vector3(-3, -10, 0)]],
+			ARM_R: [[0.0, Vector3(-38, -14, 74)], [0.6, Vector3(-35, -14, 72)], [1.2, Vector3(-38, -14, 74)]],
+			FOREARM_R: [[0.0, Vector3(0, 58, 0)], [0.6, Vector3(0, 55, 0)], [1.2, Vector3(0, 58, 0)]],
+			HAND_R: [[0.0, Vector3(0, 0, -12)], [0.6, Vector3(0, 0, -12)], [1.2, Vector3(0, 0, -12)]],
+			ARM_L: [[0.0, Vector3(16, 18, -34)], [0.6, Vector3(14, 18, -32)], [1.2, Vector3(16, 18, -34)]],
+			FOREARM_L: [[0.0, Vector3(0, -54, 0)], [0.6, Vector3(0, -52, 0)], [1.2, Vector3(0, -54, 0)]],
+			HEAD: [[0.0, Vector3(-4, 0, 0)], [0.6, Vector3(-3, 0, 0)], [1.2, Vector3(-4, 0, 0)]],
+		},
+	},
 }
 
 ## Installs the clips on the player's AnimationPlayer. Returns how many landed.
@@ -82,7 +98,7 @@ static func build(clip_name: String) -> Animation:
 	var spec: Dictionary = CLIPS[clip_name]
 	var a := Animation.new()
 	a.length = float(spec["length"])
-	a.loop_mode = Animation.LOOP_NONE
+	a.loop_mode = Animation.LOOP_LINEAR if bool(spec.get("loop", false)) else Animation.LOOP_NONE
 	a.step = 0.02
 	var bones: Dictionary = spec["bones"]
 	for bone: String in bones:

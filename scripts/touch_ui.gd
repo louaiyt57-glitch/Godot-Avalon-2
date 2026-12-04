@@ -19,9 +19,13 @@ const WEAPON_LABELS := ["SWORD", "PISTOL", "MAG"]
 
 var wpn_btn: Button
 var tp_btn: Button
+var guard_btn: Button
+var guard_index := -1
 var _btns: Array[Button] = []
 
 func _process(_delta: float) -> void:
+	if guard_btn != null and player != null and guard_index == -1 and player.guard_held:
+		player.touch_guard(false)
 	if tp_btn == null or player == null:
 		return
 	var n: int = player.tp_charges()
@@ -78,6 +82,8 @@ func _build_ui() -> void:
 	_button(Vector2(-110, -110), "ATK", Color(0.9, 0.3, 0.2, 0.62), func() -> void: player.touch_light(), 96)
 	_button(Vector2(-220, -190), "HVY", Color(0.85, 0.5, 0.15, 0.55), func() -> void: player.touch_heavy(), 76)
 	_button(Vector2(-110, -352), "LOCK", Color(0.7, 0.7, 0.8, 0.5), func() -> void: player.touch_lock_on(), 62)
+	# GUARD is a hold: keep the finger down to keep the blade up.
+	guard_btn = _hold_button(Vector2(-220, -300), "GRD", Color(0.42, 0.62, 0.8, 0.55), 72)
 	# EST far top-left of the cluster: hard to fat-finger.
 	_button(Vector2(-352, -240), "EST", Color(0.9, 0.7, 0.2, 0.5), func() -> void: player.touch_estus(), 62)
 	# Weapon switch: cycles SWORD -> SPEAR -> BOW -> SORCERY.
@@ -121,8 +127,12 @@ func _button(pos: Vector2, label: String, color: Color, action: Callable, size: 
 	add_child(b)
 	return b
 
-func _draw_circle(c: Control, d: int, col: Color) -> void:
-	c.draw.connect(func() -> void:
+## A button that only reports its state; guard press/release is tracked by
+## finger index in _input so a slide off the button still lowers the blade.
+func _hold_button(pos: Vector2, label: String, color: Color, size: int = BTN) -> Button:
+	return _button(pos, label, color, func() -> void: pass, size)
+
+func _draw_circle(c: Control, d: int, col: Color) -> void:	c.draw.connect(func() -> void:
 		c.draw_circle(Vector2(d / 2.0, d / 2.0), d / 2.0, col))
 
 func _on_cam_input(event: InputEvent) -> void:
@@ -149,6 +159,16 @@ func _gui_input(event: InputEvent, area: Control) -> void:
 func _input(event: InputEvent) -> void:
 	if player == null:
 		return
+	# Guard is a hold: the finger that went down on GRD owns it until it lifts,
+	# even if it slides off the button.
+	if event is InputEventScreenTouch and guard_btn != null and guard_btn.visible:
+		if event.pressed and guard_index == -1 and guard_btn.get_global_rect().has_point(event.position):
+			guard_index = event.index
+			player.touch_guard(true)
+			return
+		if not event.pressed and event.index == guard_index:
+			guard_index = -1
+			player.touch_guard(false)
 	# Joystick touch tracking (screen bottom-left quadrant).
 	if event is InputEventScreenTouch:
 		var vp: Vector2 = get_viewport().get_visible_rect().size
