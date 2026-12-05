@@ -25,6 +25,26 @@
 
 All notable, player-facing changes to Avalon II. Newest first.
 
+## Unreleased — the flask up
+
+### Added
+- Estus, the souls way (`scripts/player.gd`): the charge is spent the moment
+  the hand moves and the heal only lands at the **gulp**, 0.55 s into a 1.15 s
+  raise. A bottle now sits in the left hand (`EstusFlask`, bound to
+  `DEF-hand.L`) and glows warm through the swallow, the HUD line reads
+  `ESTUS ×2 …` then `ESTUS ×2 +`, and a generated `assets/audio/drink.wav`
+  plays on the raise.
+- `scripts/weapon_anims.gd`: a `Drink` clip authored on the mannequin's bones —
+  left arm up to the mouth, head tipped back, arm lowered.
+- `scripts/game.gd`: `spawn_heal_fx()` — a small golden ring and motes at the
+  chest when the gulp lands.
+
+### Changed
+- A blow that lands with the flask up **cancels the whole swallow**: the
+  charge is already gone and the heal never comes. Walking is capped at 35% of
+  normal speed while drinking, with no roll and no attack, so the drink is a
+  real commitment instead of a free heal.
+
 ## Unreleased — a blow into the back
 
 ### Added

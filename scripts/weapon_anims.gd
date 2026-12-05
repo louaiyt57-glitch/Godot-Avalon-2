@@ -60,6 +60,21 @@ const CLIPS := {
 			HAND_R: [[0.0, Vector3(0, 0, -18)], [0.1, Vector3(0, 0, 10)], [0.34, Vector3(0, 0, 0)]],
 		},
 	},
+	## Estus: the flask comes up in the left hand, the head tips back for the
+	## gulp, then the arm drops. The heal lands at the gulp (~0.55 s), so a hit
+	## that arrives during the raise takes the charge away with nothing back.
+	"Drink": {
+		"length": 1.15,
+		"bones": {
+			SPINE2: [[0.0, Vector3(0, 0, 0)], [0.5, Vector3(-3, 0, 0)], [0.8, Vector3(-2, 0, 0)], [1.15, Vector3(0, 0, 0)]],
+			SPINE3: [[0.0, Vector3(0, 0, 0)], [0.5, Vector3(-4, 6, 0)], [0.85, Vector3(-3, 6, 0)], [1.15, Vector3(0, 0, 0)]],
+			ARM_R: [[0.0, Vector3(0, 0, 0)], [0.5, Vector3(10, -12, 6)], [1.15, Vector3(0, 0, 0)]],
+			FOREARM_R: [[0.0, Vector3(0, 0, 0)], [0.5, Vector3(0, 20, 0)], [1.15, Vector3(0, 0, 0)]],
+			ARM_L: [[0.0, Vector3(0, 0, 0)], [0.32, Vector3(-18, 24, -30)], [0.55, Vector3(-52, 40, -54)], [0.85, Vector3(-50, 40, -52)], [1.15, Vector3(0, 0, 0)]],
+			FOREARM_L: [[0.0, Vector3(0, 0, 0)], [0.32, Vector3(0, -40, 0)], [0.55, Vector3(0, -104, 0)], [0.85, Vector3(0, -100, 0)], [1.15, Vector3(0, 0, 0)]],
+			HEAD: [[0.0, Vector3(0, 0, 0)], [0.32, Vector3(-6, 0, 0)], [0.55, Vector3(-22, 0, 0)], [0.85, Vector3(-20, 0, 0)], [1.15, Vector3(0, 0, 0)]],
+		},
+	},
 	## Held guard: the blade is up across the chest and the player breathes
 	## behind it. Loops, so the stance stays up for as long as C is held.
 	"Guard": {

@@ -33,6 +33,13 @@ const GUARD_MIN_STAMINA := 4.0
 const GUARD_MOVE_SCALE := 0.5
 const GUARD_BREAK_TIME := 1.1
 
+# Estus: the flask comes up in the left hand and the heal lands at the gulp,
+# not on the button press. The charge is spent the moment the hand moves, so a
+# blow that lands mid-drink cancels the whole swallow.
+const DRINK_TIME := 1.15
+const DRINK_GULP_FROM := 0.55  # seconds after the raise starts
+const DRINK_MOVE_SCALE := 0.35
+
 const WEAPON_NAMES := ["SWORD", "PISTOL", "SORCERY"]
 const WeaponAnims := preload("res://scripts/weapon_anims.gd")
 
@@ -147,6 +154,10 @@ var weapon_tip: Marker3D
 var sword_mesh: MeshInstance3D
 var staff_mesh: MeshInstance3D
 var pistol_cell: MeshInstance3D
+var flask: Node3D
+var flask_light: OmniLight3D
+var flask_slot: BoneAttachment3D
+var _drink_healed := false
 var muzzle_light: OmniLight3D
 var muzzle_flash_fx: Array[Node3D] = []
 var muzzle_t := 0.0
@@ -381,6 +392,61 @@ func _setup_weapons() -> void:
 			cell.material_override = cell_mat
 			node.add_child(cell)
 			pistol_cell = cell
+	_build_flask(skel)
+
+## Estus flask: a squat amber bottle with a cork, carried in the left hand and
+## only shown while drinking. Its glow is what reads at night, since the model
+## is forearm-sized.
+func _build_flask(skel: Skeleton3D) -> void:
+	flask = Node3D.new()
+	flask.name = "EstusFlask"
+	flask.visible = false
+	var hand := "J_Bip_L_Hand"
+	if skel == null:
+		return
+	if skel.find_bone(hand) < 0:
+		hand = "DEF-hand.L"
+	flask_slot = BoneAttachment3D.new()
+	flask_slot.bone_name = hand
+	skel.add_child(flask_slot)
+	flask_slot.add_child(flask)
+	flask.position = Vector3(0.0, 0.10, 0.04)
+	flask.rotation_degrees = Vector3(-90, 0, 0)
+
+	var body := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.045
+	cyl.bottom_radius = 0.055
+	cyl.height = 0.16
+	body.mesh = cyl
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.55, 0.30, 0.06, 0.85)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.emission_enabled = true
+	glass.emission = Color(1.0, 0.55, 0.10)
+	glass.emission_energy_multiplier = 1.2
+	glass.roughness = 0.25
+	body.material_override = glass
+	flask.add_child(body)
+
+	var cork := MeshInstance3D.new()
+	var cork_mesh := CylinderMesh.new()
+	cork_mesh.top_radius = 0.022
+	cork_mesh.bottom_radius = 0.022
+	cork_mesh.height = 0.05
+	cork.mesh = cork_mesh
+	cork.position.y = 0.10
+	var cork_mat := StandardMaterial3D.new()
+	cork_mat.albedo_color = Color(0.42, 0.30, 0.18)
+	cork.material_override = cork_mat
+	flask.add_child(cork)
+
+	flask_light = OmniLight3D.new()
+	flask_light.light_color = Color(1.0, 0.62, 0.18)
+	flask_light.light_energy = 0.0
+	flask_light.omni_range = 3.2
+	flask_light.shadow_enabled = false
+	flask.add_child(flask_light)
 
 func _weapon_mesh(pos: Vector3, sz: Vector3, color: Color, metal: float) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
@@ -550,9 +616,20 @@ func _physics_process(delta: float) -> void:
 			_action_physics(delta)
 			move_and_slide()
 		"drink":
-			state_time -= delta
-			if state_time <= 0.0:
-				state = "move"
+			_drink_tick(delta)
+			# Only a shuffle while the flask is up: the point of the drink is
+			# that standing still in front of a knight is the risk.
+			var iv := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
+			if Input.is_key_pressed(KEY_A): iv.x -= 1
+			if Input.is_key_pressed(KEY_D): iv.x += 1
+			if Input.is_key_pressed(KEY_W): iv.y -= 1
+			if Input.is_key_pressed(KEY_S): iv.y += 1
+			if touch_iv.length_squared() > 0.01:
+				iv = touch_iv
+			iv = (iv * DRINK_MOVE_SCALE).limit_length(1.0)
+			smooth_iv = smooth_iv.lerp(iv, minf(1.0, delta * 20.0))
+			if motor != null:
+				motor.tick(delta, smooth_iv, false, locked_target)
 			_action_physics(delta)
 			move_and_slide()
 	_footsteps(delta)
@@ -881,8 +958,52 @@ func roll_cost() -> float:
 func _drink() -> void:
 	estus -= 1
 	state = "drink"
-	state_time = 0.6
-	hp = minf(max_hp, hp + float(sheet.get("estus_heal", 60.0)))
+	state_time = DRINK_TIME
+	_drink_healed = false
+	if flask != null:
+		flask.visible = true
+	_play("Drink", 0.12)
+	_sfx("drink")
+
+## The heal lands at the gulp, partway up the raise. Returns false when the
+## drink is still only being raised, so the HUD can show it as pending.
+func _drink_tick(delta: float) -> void:
+	var elapsed := DRINK_TIME - state_time
+	if not _drink_healed and elapsed >= DRINK_GULP_FROM:
+		_drink_healed = true
+		hp = minf(max_hp, hp + float(sheet.get("estus_heal", 60.0)))
+		_estus_burst()
+	if flask_light != null:
+		var glow := 0.0
+		if elapsed >= DRINK_GULP_FROM:
+			glow = 3.2 * clampf(1.0 - (elapsed - DRINK_GULP_FROM) / 0.45, 0.0, 1.0)
+		elif elapsed >= 0.2:
+			glow = 1.0 * clampf((elapsed - 0.2) / 0.3, 0.0, 1.0)
+		flask_light.light_energy = glow
+	state_time -= delta
+	if state_time <= 0.0:
+		_end_drink()
+
+func _end_drink() -> void:
+	state = "move"
+	state_time = 0.0
+	if flask != null:
+		flask.visible = false
+	if flask_light != null:
+		flask_light.light_energy = 0.0
+
+## A hit that lands mid-drink takes the whole swallow: the charge is already
+## spent, so the flask goes down without the heal.
+func interrupt_drink() -> bool:
+	if state != "drink":
+		return false
+	_end_drink()
+	return true
+
+func _estus_burst() -> void:
+	var game := get_parent()
+	if game != null and game.has_method("spawn_heal_fx"):
+		game.spawn_heal_fx(global_position)
 
 ## Called by the game when a point is spent or a save is loaded: recompute every
 ## derived value once and push it onto the combat node and the motor.
@@ -1243,6 +1364,10 @@ func take_hit(dmg: float, from: Vector3) -> void:
 		return
 	if now_s() < _ward_until:
 		dmg *= 1.0 - sk("ward_reduction_bonus", 0.0)
+	# A blow that lands while the flask is up knocks it away: the charge is
+	# already spent, so the heal never comes. That is the estus gamble.
+	if state == "drink":
+		interrupt_drink()
 	# Guard: a front blow is soaked by the blade for stamina. If the bar cannot
 	# pay, the guard breaks instead and the whole blow lands.
 	var blocked := false
@@ -1294,6 +1419,7 @@ func _sfx(key: String, pitch: float = 1.0, gain: float = 0.9) -> void:
 
 func _die() -> void:
 	_drop_guard()
+	interrupt_drink()
 	_sfx("death", 1.0)
 	state = "dead"
 	dead_immune = true

@@ -12,6 +12,7 @@ const CLIPS := {
 	"magic": "res://assets/audio/magic.wav",
 	"step": "res://assets/audio/step.wav",
 	"death": "res://assets/audio/death.wav",
+	"drink": "res://assets/audio/drink.wav",
 }
 
 var volume := 0.8

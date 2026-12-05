@@ -712,6 +712,15 @@ func spawn_debris(at: Vector3, count: int = 3) -> void:
 		var spin := Vector3(randf_range(-6, 6), randf_range(-6, 6), randf_range(-6, 6))
 		chunk.launch(out, spin)
 
+## The golden swallow: a small warm ring and a few motes at the player's chest
+## when the estus gulp lands.
+func spawn_heal_fx(at: Vector3) -> void:
+	if fx == null:
+		return
+	var chest := at + Vector3(0, 1.1, 0)
+	fx.cast(chest, Color(1.0, 0.66, 0.22), false)
+	fx.sparks(chest, Color(1.0, 0.78, 0.32), 7)
+
 ## The treasure chest from the map stands here; walking into it opens it once
 ## and pays souls (quest step 3 of the opening chain).
 func _spawn_treasure() -> void:
@@ -1589,10 +1598,16 @@ func _update_hud(delta: float) -> void:
 	if hp_line != str(_hud_cache.get("hp_line", "")):
 		_hud_cache["hp_line"] = hp_line
 		hp_text.text = hp_line
+	var drinking: bool = player.get("state") == "drink"
 	var estus_line := "ESTUS  ×%d" % player.estus
+	if drinking:
+		estus_line = ("ESTUS  ×%d  +" % player.estus) if bool(player.get("_drink_healed")) else ("ESTUS  ×%d  …" % player.estus)
 	if estus_line != str(_hud_cache.get("estus", "")):
 		_hud_cache["estus"] = estus_line
 		estus_label.text = estus_line
+	var estus_tint := Color(1.0, 0.82, 0.32) if drinking else Color(1, 1, 1)
+	if estus_label.modulate != estus_tint:
+		estus_label.modulate = estus_tint
 	if boss != null:
 		var b_ratio: float = clampf(boss.hp / boss.max_hp, 0.0, 1.0)
 		if absf(b_ratio - float(_hud_cache.get("boss", -1.0))) > 0.003:
