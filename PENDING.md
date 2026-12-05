@@ -27,3 +27,6 @@ Shipped: `main` is at the lock-on circle commit, and `v1.28-android` is
 published with `build/avalon-2-v1.28.apk` (41,646,104 bytes, signed). The
 skeleton/wyrm/dungeon work is committed on `chore/chest-loot-glitches` on this
 machine and is **not** in that APK.
+
+## 2026-12-05 — رفع غير مكتمل
+- الكوميت `ce5e682` على `feat/fog-gate` (شرب الإستوس) **لم يُرفع**: `git push` تطلّب موافقة يدوية انتهت مهلة طلبها بلا رد. الرفع التالي إلى `feat/fog-gate` يضمّه إلى PR #1.
