@@ -1,3 +1,24 @@
+## Unreleased — kindling the flame
+
+### Added
+- Kindle (`scripts/game.gd`, `scripts/bonfire.gd`): standing at the bonfire
+  shows a line with the price, and **K** (the **KND** touch button, which only
+  appears with the fire in reach and the souls in hand) burns souls to raise
+  the Estus cap by one charge. Three burns, dearer each time — `300 → 700 →
+  1400`, cap `3 → 6` — and the flask is refilled to the new cap on the spot.
+- `scripts/bonfire.gd`: the fire flares on a burn (three times the flames, the
+  light thrown to 4.2) and settles back to the resting fire after 1.4 s.
+- `scripts/touch_ui.gd`: the `KND` button under `EST`, hidden unless the burn
+  is actually offered.
+- `scripts/save_game.gd`: kindlings and the Estus cap are written with the run,
+  so a kindled flame survives the app dying; older saves load at `×3`.
+
+### Changed
+- `scripts/player.gd`: `estus_max` (starts at 3) — a bonfire rest and a death
+  refill to it instead of the hard-coded three.
+- `scripts/game.gd`: a chest that tops the flask up now caps at the kindled
+  Estus ceiling rather than the old constant.
+
 ## Unreleased — the blade raised
 
 ### Added

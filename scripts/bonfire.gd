@@ -2,6 +2,11 @@ extends Node3D
 ## Bonfire: restores HP, stamina, mana and estus when the player approaches.
 
 var restocked := false
+## Kindle: a short, hot flare when souls are burned at the fire.
+var flames: CPUParticles3D
+var light: OmniLight3D
+var base_amount := 26
+var flare_t := 0.0
 
 func _ready() -> void:
 	var blade := MeshInstance3D.new()
@@ -17,7 +22,7 @@ func _ready() -> void:
 	blade.material_override = m
 	add_child(blade)
 
-	var flames := CPUParticles3D.new()
+	flames = CPUParticles3D.new()
 	flames.position.y = 0.3
 	flames.amount = 26
 	Quality.cap_particles(flames, 26, true)
@@ -36,14 +41,32 @@ func _ready() -> void:
 	flames.color_ramp = col
 	add_child(flames)
 
-	var light := OmniLight3D.new()
+	light = OmniLight3D.new()
 	light.light_color = Color(1.0, 0.6, 0.25)
 	light.omni_range = 9.0
 	light.light_energy = 1.6
 	light.position.y = 1.0
 	add_child(light)
 
+## White-hot for a second after souls are burned: more flames, more light,
+## then everything settles back to the resting fire.
+func flare() -> void:
+	flare_t = 1.4
+	if flames != null:
+		flames.amount = base_amount * 3
+		flames.initial_velocity_max = 3.6
+	if light != null:
+		light.light_energy = 4.2
+
 func _process(_delta: float) -> void:
+	if flare_t > 0.0:
+		flare_t -= _delta
+		if flare_t <= 0.0:
+			if flames != null:
+				flames.amount = base_amount
+				flames.initial_velocity_max = 2.4
+			if light != null:
+				light.light_energy = 1.6
 	var players := get_tree().get_nodes_in_group("player")
 	if players.is_empty():
 		return
@@ -53,7 +76,7 @@ func _process(_delta: float) -> void:
 		p.hp = p.max_hp
 		p.stamina = p.max_stamina
 		p.mana = p.max_mana
-		p.estus = 3
+		p.estus = int(p.get("estus_max"))
 		# resting also calls the knights back to their posts (not the boss)
 		var game := get_parent()
 		if game != null and game.has_method("_respawn_enemies"):

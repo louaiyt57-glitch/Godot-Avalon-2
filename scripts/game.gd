@@ -25,8 +25,13 @@ const DustScene := preload("res://scenes/dust_puff.tscn")
 
 ## Exponential fog density: ~5% of the scene is still visible at 3 / density metres.
 const FOG_DENSITY := 0.07
-## Estus carried after a chest that tops the flask up; the bonfire restocks to 3.
+## Estus carried after a chest that tops the flask up; the bonfire restocks to
+## the cap this run has kindled up to.
 const MAX_ESTUS := 5
+## Kindling the bonfire burns souls to raise the flask cap: +1 charge a burn,
+## three burns, dearer each time. The flame pays for the next one in the HUD.
+const KINDLE_COSTS := [300, 700, 1400]
+const BASE_ESTUS := 3
 
 var souls: int = 0
 var loot_rng := RandomNumberGenerator.new()
@@ -67,6 +72,10 @@ var quests: Node
 var player: CharacterBody3D
 var boss: CharacterBody3D
 var game_over := false
+## Bonfire state: how many times the flame has been kindled this run.
+var kindles := 0
+var bonfire: Node3D
+var kindle_prompt: Label
 
 var hp_fill: ColorRect
 var st_fill: ColorRect
@@ -323,6 +332,63 @@ func add_souls(amount: int) -> void:
 	souls += amount
 	souls_label.text = "SOULS  %d" % souls
 
+## The flask cap this run carries: three charges, plus one for every kindling.
+func flask_cap() -> int:
+	return BASE_ESTUS + kindles
+
+## Souls the next kindling costs, or -1 when the flame will take no more.
+func kindle_cost() -> int:
+	if kindles >= KINDLE_COSTS.size():
+		return -1
+	return int(KINDLE_COSTS[kindles])
+
+## Standing at the fire with the world running — the prompt is worth showing.
+func near_bonfire() -> bool:
+	if bonfire == null or player == null or game_over:
+		return false
+	if get_tree().paused:
+		return false
+	var d: Vector3 = bonfire.global_position - player.global_position
+	d.y = 0.0
+	return d.length() < 4.5
+
+## The burn is offered only when the fire can still grow and the souls are in hand.
+func kindle_offer() -> bool:
+	var cost := kindle_cost()
+	return cost >= 0 and souls >= cost and near_bonfire()
+
+## Kindle the flame: souls in, one more Estus charge, the fire flares and the
+## run is written to disk (the new cap has to survive the app dying).
+func kindle() -> bool:
+	var cost := kindle_cost()
+	if not near_bonfire() or cost < 0 or souls < cost:
+		return false
+	souls -= cost
+	refresh_souls()
+	kindles += 1
+	player.set("estus_max", flask_cap())
+	player.set("estus", flask_cap())
+	if bonfire != null and bonfire.has_method("flare"):
+		bonfire.flare()
+	_toast_line("اللهب يقوى — ESTUS ×%d" % flask_cap())
+	save_run()
+	return true
+
+func _update_kindle_prompt() -> void:
+	if kindle_prompt == null:
+		return
+	if not near_bonfire():
+		kindle_prompt.visible = false
+		return
+	var cost := kindle_cost()
+	if cost < 0:
+		kindle_prompt.text = "اللهب في أقصى قوته · ESTUS ×%d" % flask_cap()
+	elif souls >= cost:
+		kindle_prompt.text = "K — احرق %d روحًا · ESTUS ×%d ← ×%d" % [cost, flask_cap(), flask_cap() + 1]
+	else:
+		kindle_prompt.text = "تحتاج %d روحًا لتقوية اللهب — لديك %d" % [cost, souls]
+	kindle_prompt.visible = true
+
 func report_player_death() -> void:
 	if game_over:
 		return
@@ -430,6 +496,8 @@ func show_overlay(text: String, tint: Color) -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.keycode == KEY_R:
 		get_tree().reload_current_scene()
+	if event is InputEventKey and event.pressed and event.keycode == KEY_K:
+		kindle()
 
 # ---------------------------------------------------------------- world
 
@@ -582,8 +650,9 @@ func _build_arena() -> void:
 	add_child(fx)
 
 func _spawn_bonfire() -> void:
-	var bonfire := Node3D.new()
+	bonfire = Node3D.new()
 	bonfire.set_script(BonfireScript)
+	bonfire.name = "Bonfire"
 	bonfire.position = world_info.get("bonfire", Vector3(0, 0, -18)) + Vector3(0, 0.2, 0)
 	add_child(bonfire)
 
@@ -601,6 +670,8 @@ func _spawn_player() -> void:
 	probe_light.position = Vector3(0, 1.0, 0)
 	player.add_child(probe_light)
 	player.died.connect(report_player_death)
+	player.set("estus_max", flask_cap())
+	player.set("estus", flask_cap())
 	if stats != null:
 		player.bonus_hp = 10.0 * upgrades
 		player.bind_stats(stats)
@@ -751,7 +822,7 @@ func _grant_treasure(reward: Dictionary) -> void:
 	if player != null:
 		var estus := int(reward.get("estus", 0))
 		if estus > 0:
-			player.estus = mini(player.estus + estus, MAX_ESTUS)
+			player.estus = mini(player.estus + estus, maxi(MAX_ESTUS, flask_cap()))
 		if int(reward.get("upgrade", 0)) > 0:
 			upgrades += 1
 			player.bonus_hp = 10.0 * upgrades
@@ -847,6 +918,24 @@ func _build_ui() -> void:
 	souls_label.add_theme_font_size_override("font_size", 18)
 	souls_label.add_theme_color_override("font_color", Color(0.9, 0.85, 0.7))
 	ui.add_child(souls_label)
+
+	# Bonfire line: the one place the game tells you souls can buy a flask charge.
+	kindle_prompt = Label.new()
+	kindle_prompt.anchor_left = 0.5
+	kindle_prompt.anchor_right = 0.5
+	kindle_prompt.anchor_top = 1.0
+	kindle_prompt.anchor_bottom = 1.0
+	kindle_prompt.offset_left = -380
+	kindle_prompt.offset_right = 380
+	kindle_prompt.offset_top = -104
+	kindle_prompt.offset_bottom = -74
+	kindle_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	kindle_prompt.add_theme_font_size_override("font_size", 20)
+	kindle_prompt.add_theme_color_override("font_color", Color(1.0, 0.72, 0.3))
+	kindle_prompt.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+	kindle_prompt.add_theme_constant_override("shadow_offset_y", 2)
+	kindle_prompt.visible = false
+	ui.add_child(kindle_prompt)
 
 	weapon_label = Label.new()
 	# top-right, under the pause button: the centred hint toast owns the middle row
@@ -1515,6 +1604,7 @@ func _process(delta: float) -> void:
 	if player == null:
 		return
 	_update_hud(delta)
+	_update_kindle_prompt()
 
 ## Event-driven HUD: a bar, a text or a colour is only written when its value
 ## actually moved, so an idle frame costs a handful of float compares and no

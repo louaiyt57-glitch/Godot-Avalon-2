@@ -18,6 +18,7 @@ const BTN := 74
 const WEAPON_LABELS := ["SWORD", "PISTOL", "MAG"]
 
 var wpn_btn: Button
+var kindle_btn: Button
 var tp_btn: Button
 var guard_btn: Button
 var guard_index := -1
@@ -26,6 +27,13 @@ var _btns: Array[Button] = []
 func _process(_delta: float) -> void:
 	if guard_btn != null and player != null and guard_index == -1 and player.guard_held:
 		player.touch_guard(false)
+	# Kindle: the button exists only while the fire is in reach and can grow.
+	if kindle_btn != null:
+		var g := get_parent()
+		var offer: bool = g.has_method("kindle_offer") and bool(g.call("kindle_offer"))
+		kindle_btn.visible = offer
+		if offer:
+			kindle_btn.text = "KND\n%d" % int(g.call("kindle_cost"))
 	if tp_btn == null or player == null:
 		return
 	var n: int = player.tp_charges()
@@ -86,6 +94,12 @@ func _build_ui() -> void:
 	guard_btn = _hold_button(Vector2(-220, -300), "GRD", Color(0.42, 0.62, 0.8, 0.55), 72)
 	# EST far top-left of the cluster: hard to fat-finger.
 	_button(Vector2(-352, -240), "EST", Color(0.9, 0.7, 0.2, 0.5), func() -> void: player.touch_estus(), 62)
+	# Kindle the flame: sits under EST, appears only at the fire with souls in hand.
+	kindle_btn = _button(Vector2(-352, -128), "KND", Color(1.0, 0.55, 0.15, 0.62), func() -> void:
+		var g := get_parent()
+		if g.has_method("kindle"):
+			g.call("kindle"), 62)
+	kindle_btn.visible = false
 	# Weapon switch: cycles SWORD -> SPEAR -> BOW -> SORCERY.
 	wpn_btn = _button(Vector2(-352, -352), "SWORD", Color(0.65, 0.55, 0.8, 0.55), func() -> void:
 		player.touch_cycle_weapon()

@@ -135,6 +135,8 @@ var mana: float:
 		else:
 			_mana_fallback = value
 var estus := 3
+## Charges the flask refills to at a bonfire. Kindling the flame raises it.
+var estus_max := 3
 var weapon := 0
 
 var state := "move"  # move, roll, attack, bow, cast, dead, drink
@@ -1437,7 +1439,7 @@ func revive(pos: Vector3) -> void:
 	mana = max_mana
 	if combat != null:
 		combat.focus = combat.max_focus
-	estus = 3
+	estus = estus_max
 	model.rotation = Vector3.ZERO
 	dead_immune = false
 	collision_layer = Layers.PLAYER
