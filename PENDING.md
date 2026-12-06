@@ -30,3 +30,11 @@ machine and is **not** in that APK.
 
 ## 2026-12-05 — رفع غير مكتمل
 - الكوميت `ce5e682` على `feat/fog-gate` (شرب الإستوس) **لم يُرفع**: `git push` تطلّب موافقة يدوية انتهت مهلة طلبها بلا رد. الرفع التالي إلى `feat/fog-gate` يضمّه إلى PR #1.
+4. **Push of the kindling commit.** `54900a6` on `feat/fog-gate` is committed
+   locally and did not reach GitHub: the `git push` approval prompt expired
+   without an answer. Nothing else is blocked by it; on your return say "push"
+   and it goes up to PR #1.
+5. **Kindle balance.** The burn prices (300 / 700 / 1400 souls for +1 Estus
+   each) and the 4.5 m reach of the prompt are first-pass numbers in
+   `scripts/game.gd` (`KINDLE_COSTS`, `near_bonfire`). Worth a pass once the
+   soul income per area is known on a phone.

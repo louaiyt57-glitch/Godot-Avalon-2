@@ -19,6 +19,11 @@
 - `scripts/game.gd`: a chest that tops the flask up now caps at the kindled
   Estus ceiling rather than the old constant.
 
+### Build
+- `build/avalon-2-v1.31.apk` — versionCode 31, arm64-v8a, 41.7 MB;
+  `apksigner verify` exit 0 and `zipalign -c 4` exit 0. Local only: the branch
+  push is waiting on an approval (see PENDING.md).
+
 ## Unreleased — the blade raised
 
 ### Added
