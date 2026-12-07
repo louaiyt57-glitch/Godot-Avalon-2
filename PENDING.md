@@ -38,3 +38,11 @@ machine and is **not** in that APK.
    each) and the 4.5 m reach of the prompt are first-pass numbers in
    `scripts/game.gd` (`KINDLE_COSTS`, `near_bonfire`). Worth a pass once the
    soul income per area is known on a phone.
+
+## 2026-12-07 — رُفع كل شيء مؤجّل
+- الكوميتات التي كانت معلّقة (`ce5e682`، `c2fb084`، `54900a6`، `dfd02a8`) وصلت
+  إلى `feat/fog-gate` مع دفعة هذا اليوم؛ PR #1 يضمّها الآن، و`main` لم يُمسّ.
+- `build/avalon-2-v1.32.apk` مبني وموقّع محليًا (versionCode 32)، ولم يُنشر
+  إصدار GitHub له لأن الرُّوتين ممنوع من النشر.
+- الصدّ المتقن أُضيف: نافذة 0.26 ثانية، والطعن المضاد 2.4×. التوازن (نافذة
+  الصدّ، قفل الإخفاق، مكافأة الطعن) لم يُجرَّب على هاتف حقيقي.
