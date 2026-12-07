@@ -792,6 +792,14 @@ func spawn_heal_fx(at: Vector3) -> void:
 	fx.cast(chest, Color(1.0, 0.66, 0.22), false)
 	fx.sparks(chest, Color(1.0, 0.78, 0.32), 7)
 
+## A parried blow: a hot white ring where the blade caught the steel and a
+## fan of sparks, with no light and no particles of its own.
+func spawn_parry_fx(at: Vector3) -> void:
+	if fx == null:
+		return
+	fx.cast(at, Color(0.98, 0.94, 0.82), false)
+	fx.sparks(at, Color(1.0, 0.88, 0.55), 11)
+
 ## The treasure chest from the map stands here; walking into it opens it once
 ## and pays souls (quest step 3 of the opening chain).
 func _spawn_treasure() -> void:

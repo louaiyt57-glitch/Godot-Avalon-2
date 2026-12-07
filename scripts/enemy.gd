@@ -15,6 +15,12 @@ const BACKSTAB_MULT := 1.9
 const BACKSTAB_DOT := -0.34
 const BACKSTAB_STUN := 1.1
 
+## Riposte: a body left reeling by a parry takes a punishing blow. RIPOSTE_MULT
+## applies to the next hit inside RIPOSTE_WINDOW; the window is the reward.
+const RIPOSTE_MULT := 2.4
+const RIPOSTE_WINDOW := 2.1
+const PARRY_STUN := 1.9
+
 const Bestiary := preload("res://scripts/bestiary.gd")
 
 var species := ""
@@ -30,6 +36,8 @@ var damage := 14.0
 var soul_value := 30
 var state := "idle"  # idle, chase, windup, attack, recover, stagger, dead
 var state_time := 0.0
+## Set when the player parries this body: hits inside it land RIPOSTE_MULT.
+var parried_until := -100.0
 var player: Node3D = null
 var model: Node3D
 var actor: Node3D = null
@@ -283,7 +291,7 @@ func _try_hit_player() -> void:
 		fwd.y = 0.0
 		var faces: bool = to_p.length() < 0.05 or fwd.normalized().dot(to_p.normalized()) > -0.15
 		if faces and player.has_method("take_hit"):
-			player.take_hit(damage, global_position)
+			player.take_hit(damage, global_position, self)
 
 ## A committed swing (or a stagger) locks the body's facing: that is the beat
 ## the player rolls through to get behind the shoulders for a backstab.
@@ -307,6 +315,10 @@ func is_behind(from: Vector3) -> bool:
 func take_hit(dmg: float, from: Vector3) -> void:
 	if state == "dead":
 		return
+	var riposte := Time.get_ticks_msec() / 1000.0 < parried_until
+	if riposte:
+		dmg *= RIPOSTE_MULT
+		parried_until = -100.0
 	var backstab := is_behind(from)
 	if backstab:
 		dmg *= BACKSTAB_MULT
@@ -318,11 +330,14 @@ func take_hit(dmg: float, from: Vector3) -> void:
 		hp -= dmg
 	knockback = (global_position - from).normalized() * 2.5
 	var dealt: float = dmg * (core.damage_multiplier() if core != null else 1.0)
-	if backstab:
-		_sfx("hit_heavy", randf_range(0.78, 0.84))
-	_spawn_damage(dealt, backstab or dmg >= 36.0)
+	if backstab or riposte:
+		_sfx("hit_heavy", randf_range(0.72, 0.84))
+	_spawn_damage(dealt, backstab or riposte or dmg >= 36.0)
 	if hp <= 0.0:
 		_die()
+	elif riposte:
+		state = "stagger"
+		state_time = maxf(state_time, BACKSTAB_STUN)
 	elif backstab:
 		# The point lands where there is no shield: poise is gone outright.
 		state = "stagger"
@@ -330,6 +345,17 @@ func take_hit(dmg: float, from: Vector3) -> void:
 	elif broke:
 		state = "stagger"
 		state_time = core.get_stun_left()
+
+## The player turned a blow aside: the body reels for PARRY_STUN and the next
+## hit inside RIPOSTE_WINDOW is a riposte.
+func on_parried(from: Vector3) -> void:
+	if state == "dead":
+		return
+	state = "stagger"
+	state_time = maxf(state_time, PARRY_STUN)
+	parried_until = Time.get_ticks_msec() / 1000.0 + RIPOSTE_WINDOW
+	knockback = (global_position - from).normalized() * 3.0
+	_sfx("hit_heavy", 0.68)
 
 var knockback := Vector3.ZERO
 var home := Vector3.ZERO

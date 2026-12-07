@@ -33,6 +33,14 @@ const GUARD_MIN_STAMINA := 4.0
 const GUARD_MOVE_SCALE := 0.5
 const GUARD_BREAK_TIME := 1.1
 
+# Parry: a fresh raise of the guard is a parry window, not a held block. A blow
+# that lands inside it is turned aside whole and leaves the attacker reeling;
+# a parry that meets nothing locks the parry out for a beat, so mashing the
+# button is not free.
+const PARRY_WINDOW := 0.26
+const PARRY_MISS_LOCK := 0.7
+const PARRY_STAMINA := 6.0
+
 # Estus: the flask comes up in the left hand and the heal lands at the gulp,
 # not on the button press. The charge is spent the moment the hand moves, so a
 # blow that lands mid-drink cancels the whole swallow.
@@ -70,6 +78,11 @@ var _charged_hit := false
 var guarding := false
 var guard_held := false
 var _guard_break_until := -100.0
+## Parry windows: _parry_open_until is the live window, _parry_ready_after the
+## miss lock. parry_count is read by the probes.
+var _parry_open_until := -100.0
+var _parry_ready_after := -100.0
+var parry_count := 0
 
 func now_s() -> float:
 	return Time.get_ticks_msec() / 1000.0
@@ -487,6 +500,8 @@ func touch_guard(on: bool) -> void:
 	set_guard(on)
 
 func set_guard(on: bool) -> void:
+	_parry_tick()
+	var fresh := on and not guard_held
 	guard_held = on
 	if not on:
 		guarding = false
@@ -495,11 +510,24 @@ func set_guard(on: bool) -> void:
 		guarding = false
 		return
 	guarding = true
+	# Only a fresh press opens a parry window; draining the button or holding it
+	# through a fight is a plain block.
+	if fresh and now_s() >= _parry_ready_after:
+		_parry_open_until = now_s() + PARRY_WINDOW
 	_play("Guard", 0.12)
+
+## Close a parry window that met nothing and lock the next parry for a beat.
+## Checked lazily so it holds even when no physics tick intervenes.
+func _parry_tick() -> void:
+	if _parry_open_until > -100.0 and now_s() >= _parry_open_until:
+		_parry_open_until = -100.0
+		_parry_ready_after = now_s() + PARRY_MISS_LOCK
 
 func _drop_guard() -> void:
 	guarding = false
 	guard_held = false
+	# A roll, a swing or a broken stance spends the parry press with it.
+	_parry_open_until = -100.0
 
 ## True when the blow arrives from the half-circle the player is facing.
 func _front_hit(from: Vector3) -> bool:
@@ -510,6 +538,23 @@ func _front_hit(from: Vector3) -> bool:
 	var yaw := model.rotation.y if model != null else 0.0
 	var front := Vector3(-sin(yaw), 0.0, -cos(yaw))
 	return front.dot(to_att.normalized()) > GUARD_ARC_DOT
+
+## A parried blow: no damage, the attacker reels, the guard drops and the parry
+## is locked until the miss timer runs out. The punish is left to the riposte.
+func _parried(attacker: Node, from: Vector3) -> void:
+	_parry_open_until = -100.0
+	_parry_ready_after = now_s() + PARRY_MISS_LOCK
+	parry_count += 1
+	_spend_stamina(PARRY_STAMINA)
+	_sfx("hit_heavy", 1.6, 0.75)
+	if attacker != null and is_instance_valid(attacker) and attacker.has_method("on_parried"):
+		attacker.on_parried(global_position)
+	var game := get_parent()
+	if game != null and game.has_method("spawn_parry_fx"):
+		game.spawn_parry_fx(global_position + Vector3(0, 1.35, 0))
+	_drop_guard()
+	if motor != null:
+		motor.add_shake(0.35)
 
 func _spend_stamina(raw: float) -> void:
 	if combat != null:
@@ -756,6 +801,7 @@ func _flush_buffer() -> void:
 	buffer_time = 0.0
 
 func _move_state(delta: float) -> void:
+	_parry_tick()
 	if guard_held and not guarding and now_s() >= _guard_break_until and stamina >= GUARD_MIN_STAMINA:
 		guarding = true
 	var iv := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
@@ -1359,10 +1405,16 @@ func _process_camera(delta: float) -> void:
 		cam_pivot.rotation.y = _cam_yaw
 		cam_pivot.rotation.x = _cam_pitch
 
-func take_hit(dmg: float, from: Vector3) -> void:
+func take_hit(dmg: float, from: Vector3, attacker: Node = null) -> void:
 	if state == "dead" or dead_immune:
 		return
 	if combat != null and combat.is_invulnerable():
+		return
+	_parry_tick()
+	# Parry: a front blow caught in a fresh-guard window is turned aside whole
+	# and leaves the attacker reeling for the riposte.
+	if state == "move" and now_s() < _parry_open_until and _front_hit(from):
+		_parried(attacker, from)
 		return
 	if now_s() < _ward_until:
 		dmg *= 1.0 - sk("ward_reduction_bonus", 0.0)

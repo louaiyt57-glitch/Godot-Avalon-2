@@ -1,3 +1,28 @@
+## Unreleased — the turned blade
+
+### Added
+- Parry (`scripts/player.gd`): a fresh press of the guard — **C** or the **GRD**
+  button — now raises a **0.26 s** parry window instead of only a block. A
+  front blow caught inside it deals no damage, spends 6 stamina, drops the
+  guard and leaves the attacker reeling; a parry that meets nothing locks the
+  parry for **0.7 s**, so mashing the button buys nothing.
+- Riposte (`scripts/enemy.gd`): a skeleton reeling from a parry (1.9 s
+  stagger) takes **2.4×** damage from the next blow inside a **2.1 s** window,
+  then the opening is spent.
+- `scripts/game.gd`: `spawn_parry_fx` — a hot white ring and a fan of sparks
+  where the blade caught the steel.
+- `scripts/boss.gd`: a parried bite costs the wyrm **70 poise**; the wyrm
+  itself cannot be riposted.
+
+### Changed
+- `scripts/player.gd`: `_drop_guard` spends an open parry window too, so a
+  roll or a swing can never parry.
+- `scripts/enemy.gd`, `scripts/boss.gd`: attacks hand the player their body,
+  so a parry knows who to stagger.
+
+### Build
+- `build/avalon-2-v1.32.apk` — versionCode 32, arm64-v8a.
+
 ## Unreleased — kindling the flame
 
 ### Added

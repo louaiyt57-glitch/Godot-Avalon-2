@@ -174,7 +174,7 @@ func _do_attack() -> void:
 		return
 	var dmg := 30.0 + 13.0 * float(phase - 1)
 	if global_position.distance_to(player.global_position) < 5.6:
-		player.take_hit(dmg, global_position)
+		player.take_hit(dmg, global_position, self)
 	if attack_pattern == 0 and phase >= 2:
 		_fire_wave()
 
@@ -201,7 +201,7 @@ func _fire_wave() -> void:
 	tw.tween_callback(ring.queue_free)
 	if player != null and is_instance_valid(player):
 		if player.global_position.distance_to(global_position) < 9.0 and player.global_position.distance_to(global_position) > 1.5:
-			player.take_hit(24.0 + 9.0 * float(phase - 1), global_position)
+			player.take_hit(24.0 + 9.0 * float(phase - 1), global_position, self)
 
 func _update_anim() -> void:
 	if actor == null:
@@ -248,6 +248,17 @@ func take_hit(dmg: float, from: Vector3) -> void:
 		var tw := create_tween()
 		tw.tween_property(model, "rotation_degrees:x", -90.0, 1.2)
 	elif poise <= 0.0:
+		poise = 90.0
+		state = "stagger"
+		state_time = 1.6
+
+## A parried bite costs the wyrm poise; the wyrm cannot be riposted, but a
+## parry is never wasted against it.
+func on_parried(_from: Vector3) -> void:
+	if state == "dead":
+		return
+	poise -= 70.0
+	if poise <= 0.0:
 		poise = 90.0
 		state = "stagger"
 		state_time = 1.6
