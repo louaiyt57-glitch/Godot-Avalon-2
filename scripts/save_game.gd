@@ -34,6 +34,7 @@ static func save_game(game: Node) -> bool:
 		"stamina": float(p.get("stamina")),
 		"mana": float(p.get("mana")),
 		"estus": int(p.get("estus")),
+		"resin": int(p.get("resin")),
 		"kindles": int(game.get("kindles")),
 		"quest": {
 			"progress": int(q.get("progress")) if q != null else 0,
@@ -90,6 +91,7 @@ static func load_game(game: Node) -> bool:
 		p.set("stamina", float(data.get("stamina", p.get("max_stamina"))))
 		p.set("mana", float(data.get("mana", p.get("max_mana"))))
 		p.set("estus", int(data.get("estus", 3)))
+		p.set("resin", int(data.get("resin", 2)))
 	# Kindling comes before the flask bar: the saved charges sit under the cap
 	# the flame had grown to, and an old save without the field is just ×3.
 	var kindles := int(data.get("kindles", 0))

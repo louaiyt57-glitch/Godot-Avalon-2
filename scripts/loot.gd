@@ -4,11 +4,12 @@ extends RefCounted
 ## Pure data + pure functions, so the headless check can roll it directly.
 
 const REWARDS := [
-	{"id": "souls_small", "souls": 120, "weight": 30},
-	{"id": "souls_large", "souls": 340, "weight": 16},
-	{"id": "estus", "souls": 70, "estus": 1, "weight": 22},
-	{"id": "upgrade", "souls": 90, "upgrade": 1, "weight": 20},
-	{"id": "jackpot", "souls": 650, "estus": 1, "upgrade": 1, "weight": 12},
+	{"id": "souls_small", "souls": 120, "weight": 28},
+	{"id": "souls_large", "souls": 340, "weight": 15},
+	{"id": "estus", "souls": 70, "estus": 1, "weight": 20},
+	{"id": "upgrade", "souls": 90, "upgrade": 1, "weight": 19},
+	{"id": "resin", "souls": 80, "resin": 2, "weight": 12},
+	{"id": "jackpot", "souls": 650, "estus": 1, "upgrade": 1, "weight": 6},
 ]
 
 ## Sum of the weights: randi_range works on [0, total - 1].
@@ -34,4 +35,6 @@ static func describe(reward: Dictionary) -> String:
 		parts.append("+%d استوس" % int(reward["estus"]))
 	if int(reward.get("upgrade", 0)) > 0:
 		parts.append("+%d ترقية" % int(reward["upgrade"]))
+	if int(reward.get("resin", 0)) > 0:
+		parts.append("+%d راتنج" % int(reward["resin"]))
 	return "كنز: " + "، ".join(parts)

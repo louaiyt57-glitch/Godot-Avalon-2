@@ -32,6 +32,8 @@ const MAX_ESTUS := 5
 ## three burns, dearer each time. The flame pays for the next one in the HUD.
 const KINDLE_COSTS := [300, 700, 1400]
 const BASE_ESTUS := 3
+## Pine resin pouch cap: resin is a rare chest find, not a shop item.
+const MAX_RESIN := 9
 
 var souls: int = 0
 var loot_rng := RandomNumberGenerator.new()
@@ -111,6 +113,7 @@ var boss_intro: Control
 var overlay: ColorRect
 var overlay_label: Label
 var estus_label: Label
+var resin_label: Label
 var pause_panel: Control
 var ui_font: FontFile
 ## Title screen state: the game holds still behind the menu until PLAY, and the
@@ -836,6 +839,9 @@ func _grant_treasure(reward: Dictionary) -> void:
 			player.bonus_hp = 10.0 * upgrades
 			player.refresh_stats()
 			player.hp = minf(player.hp + 10.0, player.max_hp)
+		var resin := int(reward.get("resin", 0))
+		if resin > 0:
+			player.resin = mini(int(player.resin) + resin, MAX_RESIN)
 	_toast_line(LootScript.describe(reward))
 
 ## Re-fills every spot whose knight is gone (dead knights leave the
@@ -919,6 +925,14 @@ func _build_ui() -> void:
 	estus_label.add_theme_font_size_override("font_size", 18)
 	estus_label.add_theme_color_override("font_color", Color(0.95, 0.7, 0.3))
 	ui.add_child(estus_label)
+
+	# Resin pouch: quiet when empty, ember-orange with seconds while lit.
+	resin_label = Label.new()
+	resin_label.position = Vector2(24, 136)
+	resin_label.text = ""
+	resin_label.add_theme_font_size_override("font_size", 16)
+	resin_label.add_theme_color_override("font_color", Color(1.0, 0.52, 0.2, 0.92))
+	ui.add_child(resin_label)
 
 	souls_label = Label.new()
 	souls_label.position = Vector2(24, 110)
@@ -1706,6 +1720,14 @@ func _update_hud(delta: float) -> void:
 	var estus_tint := Color(1.0, 0.82, 0.32) if drinking else Color(1, 1, 1)
 	if estus_label.modulate != estus_tint:
 		estus_label.modulate = estus_tint
+	var resin_line := ""
+	if player.resin_lit():
+		resin_line = "RESIN  %ds" % ceili(player.resin_left())
+	elif int(player.resin) > 0:
+		resin_line = "RESIN  ×%d" % int(player.resin)
+	if resin_line != str(_hud_cache.get("resin", "")):
+		_hud_cache["resin"] = resin_line
+		resin_label.text = resin_line
 	if boss != null:
 		var b_ratio: float = clampf(boss.hp / boss.max_hp, 0.0, 1.0)
 		if absf(b_ratio - float(_hud_cache.get("boss", -1.0))) > 0.003:

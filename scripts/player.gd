@@ -150,6 +150,15 @@ var mana: float:
 var estus := 3
 ## Charges the flask refills to at a bonfire. Kindling the flame raises it.
 var estus_max := 3
+## Charcoal pine resin: charges in the pouch, and the moment the coat burns
+## out. A coat is spent the instant it is applied, is not refunded on death,
+## and refuses to stack, so the pouch cannot be emptied in one breath.
+const RESIN_TIME := 30.0
+const RESIN_MULT := 1.45
+var resin := 2
+var resin_until := -1.0
+var resin_light: OmniLight3D = null
+var _resin_ember_at := 0.0
 var weapon := 0
 
 var state := "move"  # move, roll, attack, bow, cast, dead, drink
@@ -573,6 +582,44 @@ func touch_estus() -> void:
 	if state == "move" and estus > 0 and hp < max_hp:
 		_drink()
 
+## Seconds left on the coat, zero when the blade is cold.
+func resin_left() -> float:
+	return maxf(0.0, resin_until - now_s())
+
+func resin_lit() -> bool:
+	return resin_left() > 0.0
+
+## Coats the blade in pine resin: one charge buys thirty seconds of fire on
+## every sword blow. Refused with the pistol or staff out — there is no blade
+## to coat — and while the last coat still burns.
+func use_resin() -> bool:
+	if resin <= 0 or resin_lit() or state != "move" or weapon != 0:
+		return false
+	resin -= 1
+	resin_until = now_s() + RESIN_TIME
+	_resin_light_setup()
+	resin_light.light_energy = 2.6
+	_play("Cast_Charge", 0.12, 1.3)
+	_sfx("magic", 1.25)
+	hit_sparks(weapon_tip.global_position, Color(1.0, 0.45, 0.12))
+	var g := get_parent()
+	if g != null and g.has_method("_toast_line"):
+		g.call("_toast_line", "الراتنج يشتعل — السيف مشتعل ٣٠ ثانية")
+	return true
+
+func touch_resin() -> void:
+	use_resin()
+
+func _resin_light_setup() -> void:
+	if resin_light != null:
+		return
+	resin_light = OmniLight3D.new()
+	resin_light.light_color = Color(1.0, 0.45, 0.14)
+	resin_light.omni_range = 4.5
+	resin_light.shadow_enabled = false
+	resin_light.light_energy = 0.0
+	weapon_tip.add_child(resin_light)
+
 func touch_light() -> void:
 	if state == "move" and _start_attack(false):
 		return
@@ -839,6 +886,8 @@ func _move_state(delta: float) -> void:
 		_start_roll(iv)
 	elif Input.is_key_pressed(KEY_F) and estus > 0 and hp < max_hp:
 		_drink()
+	elif Input.is_key_pressed(KEY_T) and resin > 0 and not resin_lit() and weapon == 0:
+		use_resin()
 
 ## Picks Idle / Jog / Sprint with hysteresis (no flicker between clips around a
 ## threshold) and scales playback to the real ground speed so feet do not slide.
@@ -878,6 +927,22 @@ func _process(delta: float) -> void:
 				muzzle_light.visible = false
 			for q in muzzle_flash_fx:
 				q.visible = false
+	if resin_light != null:
+		var left := resin_left()
+		if left > 0.0:
+			# A slow ember pulse, dimming over the last three seconds so the
+			# coat is felt running out rather than vanishing.
+			var breathe := 0.85 + 0.15 * sin(Time.get_ticks_msec() * 0.011)
+			resin_light.light_energy = (2.6 if left > 3.0 else 1.2 + left * 0.45) * breathe
+			_resin_ember_at -= delta
+			if _resin_ember_at <= 0.0:
+				_resin_ember_at = 0.22
+				var trail: Node = get_parent().get("fx")
+				if trail != null:
+					trail.sparks(weapon_tip.global_position, Color(1.0, 0.5, 0.15), 2)
+		elif resin_light.light_energy > 0.0:
+			resin_light.light_energy = 0.0
+			hit_sparks(weapon_tip.global_position, Color(0.7, 0.62, 0.55))
 	if rig_root == null:
 		return
 	var target := 0.0
@@ -1140,9 +1205,11 @@ func _do_weapon_effect() -> void:
 		if _trinity_ready:
 			mult *= 1.0 + sk("trinity_bonus", 0.0)
 			_trinity_ready = false
+		if resin_lit():
+			mult *= RESIN_MULT
 		var dmg := (40.0 if attack_heavy else 24.0) * float(sheet.get("heavy_mult" if attack_heavy else "sword_mult", 1.0)) * mult
 		_melee_hit(2.1, dmg)
-		_swing_fx(Color(0.9, 0.92, 1.0))
+		_swing_fx(Color(1.0, 0.5, 0.16) if resin_lit() else Color(0.9, 0.92, 1.0))
 	elif weapon == 1:
 		_muzzle_flash()
 		var lock_mul := 1.0
@@ -1223,7 +1290,9 @@ func _melee_hit(reach: float, dmg: float) -> void:
 			# not the usual gold ones in front of the face.
 			hit_sparks(targets[i].global_position + Vector3(0, 1.2, 0), Color(1.0, 0.28, 0.2))
 		else:
-			hit_sparks(targets[i].global_position + Vector3(0, 1.0, 0), Color(1.0, 0.8, 0.4))
+			# A burning blade leaves embers on the steel, not gold in the face.
+			hit_sparks(targets[i].global_position + Vector3(0, 1.0, 0),
+				Color(1.0, 0.45, 0.12) if resin_lit() else Color(1.0, 0.8, 0.4))
 		focus_target = targets[i]
 		landed = true
 	if landed:
@@ -1474,6 +1543,10 @@ func _sfx(key: String, pitch: float = 1.0, gain: float = 0.9) -> void:
 func _die() -> void:
 	_drop_guard()
 	interrupt_drink()
+	# The coat dies with you: no free seconds of fire on the run back.
+	resin_until = -1.0
+	if resin_light != null:
+		resin_light.light_energy = 0.0
 	_sfx("death", 1.0)
 	state = "dead"
 	dead_immune = true

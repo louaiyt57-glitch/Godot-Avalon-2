@@ -46,3 +46,12 @@ machine and is **not** in that APK.
   إصدار GitHub له لأن الرُّوتين ممنوع من النشر.
 - الصدّ المتقن أُضيف: نافذة 0.26 ثانية، والطعن المضاد 2.4×. التوازن (نافذة
   الصدّ، قفل الإخفاق، مكافأة الطعن) لم يُجرَّب على هاتف حقيقي.
+
+## Round 37 — burning blade
+
+5. **`v1.33-android` release.** `build/avalon-2-v1.33.apk` is built and signed
+   on this machine, but publishing a GitHub release needs a manual approval
+   this routine could not ask for. The code is pushed to `feat/fog-gate` (PR #1).
+6. **Resin numbers on hardware.** 30 s of coat, 1.45× sword damage and the
+   4.5 m ember light are first-pass souls numbers; the tail flicker and the
+   RES button's 62 px target need a real phone to judge.

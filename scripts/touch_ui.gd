@@ -19,6 +19,7 @@ const WEAPON_LABELS := ["SWORD", "PISTOL", "MAG"]
 
 var wpn_btn: Button
 var kindle_btn: Button
+var resin_btn: Button
 var tp_btn: Button
 var guard_btn: Button
 var guard_index := -1
@@ -27,6 +28,19 @@ var _btns: Array[Button] = []
 func _process(_delta: float) -> void:
 	if guard_btn != null and player != null and guard_index == -1 and player.guard_held:
 		player.touch_guard(false)
+	# Resin: the button carries the charges left, and the seconds once lit.
+	if resin_btn != null and player != null:
+		var lit: bool = player.resin_lit()
+		if lit:
+			resin_btn.visible = true
+			resin_btn.text = "%ds" % ceili(player.resin_left())
+			resin_btn.modulate = Color(1.0, 0.62, 0.28)
+		elif int(player.resin) > 0 and int(player.weapon) == 0:
+			resin_btn.visible = true
+			resin_btn.text = "RES\n%d" % int(player.resin)
+			resin_btn.modulate = Color.WHITE
+		else:
+			resin_btn.visible = false
 	# Kindle: the button exists only while the fire is in reach and can grow.
 	if kindle_btn != null:
 		var g := get_parent()
@@ -100,7 +114,12 @@ func _build_ui() -> void:
 		if g.has_method("kindle"):
 			g.call("kindle"), 62)
 	kindle_btn.visible = false
-	# Weapon switch: cycles SWORD -> SPEAR -> BOW -> SORCERY.
+	# Resin: between ATK and LOCK, clears when the pouch empties or the
+	# sword leaves the hand. Amber while the coat burns.
+	resin_btn = _button(Vector2(-110, -240), "RES", Color(1.0, 0.5, 0.18, 0.5), func() -> void:
+		player.touch_resin(), 62)
+	resin_btn.visible = false
+	# Weapon switch: cycles SWORD -> PISTOL -> MAGIC.
 	wpn_btn = _button(Vector2(-352, -352), "SWORD", Color(0.65, 0.55, 0.8, 0.55), func() -> void:
 		player.touch_cycle_weapon()
 		wpn_btn.text = WEAPON_LABELS[player.weapon], 62)

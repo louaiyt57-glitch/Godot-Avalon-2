@@ -1,3 +1,30 @@
+## Unreleased — the burning blade
+
+### Added
+- Charcoal pine resin (`scripts/player.gd`): a charge coats the blade for
+  **30 s**. Every sword blow then does **1.45×** damage, sparks turn ember
+  instead of gold, and an OmniLight on the weapon tip breathes warm orange,
+  dimming over the last three seconds and dying with a puff. Small embers
+  trail off the edge while it burns. **T** (or the **RES** touch button between
+  ATK and LOCK) applies a coat.
+- `scripts/loot.gd`: chests can now pay **+2 resin** (12% of the table, 80
+  souls alongside); the other weights were scaled down so the table still
+  sums to 100.
+- `scripts/game.gd`: a `RESIN ×n` / `RESIN 28s` line under the estus count,
+  hidden while the pouch is empty, and `MAX_RESIN` caps the pouch at 9.
+- `scripts/touch_ui.gd`: the **RES** button carries the charges left, turns
+  amber with the seconds left once lit, and disappears with the pistol or
+  staff in hand.
+
+### Changed
+- `scripts/player.gd`: a coat is refused mid-swing, with the pistol or staff
+  out, and while the last coat still burns, so the pouch cannot be emptied in
+  one breath. Death snuffs the coat — no free seconds on the run back.
+- `scripts/save_game.gd`: the pouch is saved and restored with the run.
+
+### Build
+- `build/avalon-2-v1.33.apk` — versionCode 33, arm64-v8a.
+
 ## Unreleased — the turned blade
 
 ### Added
