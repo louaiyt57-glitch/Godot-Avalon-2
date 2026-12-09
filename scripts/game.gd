@@ -34,6 +34,10 @@ const KINDLE_COSTS := [300, 700, 1400]
 const BASE_ESTUS := 3
 ## Pine resin pouch cap: resin is a rare chest find, not a shop item.
 const MAX_RESIN := 9
+## Blade reinforcement: bone shards off the skeletons are burnt into the sword
+## at the fire, five levels, dearer each time. The blade keeps the level for
+## good — death only takes souls, never the forging.
+const BLADE_SHARDS := [1, 2, 2, 3, 4]
 
 var souls: int = 0
 var loot_rng := RandomNumberGenerator.new()
@@ -78,6 +82,10 @@ var game_over := false
 var kindles := 0
 var bonfire: Node3D
 var kindle_prompt: Label
+## Bone shards carried: the currency the forge takes, never the shop.
+var shards := 0
+var shards_label: Label
+var forge_prompt: Label
 
 var hp_fill: ColorRect
 var st_fill: ColorRect
@@ -392,6 +400,71 @@ func _update_kindle_prompt() -> void:
 		kindle_prompt.text = "تحتاج %d روحًا لتقوية اللهب — لديك %d" % [cost, souls]
 	kindle_prompt.visible = true
 
+## Shards the next level of the blade costs, or -1 once it is at its edge.
+func blade_cost() -> int:
+	if player == null or bool(player.call("blade_maxed")):
+		return -1
+	return int(BLADE_SHARDS[int(player.get("blade_level"))])
+
+func refresh_shards() -> void:
+	if shards_label == null:
+		return
+	shards_label.text = "SHARDS  %d" % shards
+	shards_label.visible = shards > 0
+
+## Every skeleton leaves a bone shard a little under half the time, two from an
+## elite; the fire brings them back, so the forge is a matter of patience.
+func grant_shard(n: int) -> void:
+	if n <= 0:
+		return
+	shards += n
+	refresh_shards()
+	_update_forge_prompt()
+	_toast_line("شظية عظم +%d ×%d" % [n, shards])
+
+func forge_offer() -> bool:
+	var cost := blade_cost()
+	return cost >= 0 and shards >= cost and near_bonfire()
+
+## Burn shards into the blade at the fire: one level, then the run is written.
+func forge_blade() -> bool:
+	var cost := blade_cost()
+	if not near_bonfire() or cost < 0 or shards < cost:
+		return false
+	shards -= cost
+	refresh_shards()
+	player.set("blade_level", int(player.get("blade_level")) + 1)
+	var level := int(player.get("blade_level"))
+	if bonfire != null and bonfire.has_method("flare"):
+		bonfire.flare()
+	var tip: Node3D = player.get("weapon_tip") as Node3D
+	if tip != null and player.has_method("hit_sparks"):
+		player.call("hit_sparks", tip.global_position, Color(1.0, 0.78, 0.4))
+	_toast_line("النصل صار +%d — ضرره +%d%%" % [level, int(round(100.0 * 0.08 * float(level)))])
+	_update_forge_prompt()
+	save_run()
+	return true
+
+func _update_forge_prompt() -> void:
+	if forge_prompt == null:
+		return
+	if not near_bonfire():
+		forge_prompt.visible = false
+		return
+	var cost := blade_cost()
+	if cost < 0:
+		forge_prompt.text = "النصل في أقصى حدّه · +%d" % int(player.get("blade_level"))
+		forge_prompt.add_theme_color_override("font_color", Color(0.8, 0.74, 0.6))
+	elif shards >= cost:
+		var cost_text := "شظية واحدة" if cost == 1 else ("شظيتين" if cost == 2 else "%d شظايا" % cost)
+		forge_prompt.text = "G — اشحذ النصل بـ%s · +%d ← +%d" % [cost_text, int(player.get("blade_level")), int(player.get("blade_level")) + 1]
+		forge_prompt.add_theme_color_override("font_color", Color(0.92, 0.8, 0.55))
+	else:
+		var need_text := "شظية عظم واحدة" if cost == 1 else ("شظيتَي عظم" if cost == 2 else "%d شظايا عظم" % cost)
+		forge_prompt.text = "الشحذ يحتاج %s — لديك %d" % [need_text, shards]
+		forge_prompt.add_theme_color_override("font_color", Color(0.7, 0.66, 0.58))
+	forge_prompt.visible = true
+
 func report_player_death() -> void:
 	if game_over:
 		return
@@ -501,6 +574,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		get_tree().reload_current_scene()
 	if event is InputEventKey and event.pressed and event.keycode == KEY_K:
 		kindle()
+	if event is InputEventKey and event.pressed and event.keycode == KEY_G:
+		forge_blade()
 
 # ---------------------------------------------------------------- world
 
@@ -940,6 +1015,34 @@ func _build_ui() -> void:
 	souls_label.add_theme_font_size_override("font_size", 18)
 	souls_label.add_theme_color_override("font_color", Color(0.9, 0.85, 0.7))
 	ui.add_child(souls_label)
+
+	# Shards line under the souls: the forge currency, hidden at zero so an
+	# untouched run stays clean.
+	shards_label = Label.new()
+	shards_label.position = Vector2(24, 134)
+	shards_label.text = "SHARDS  0"
+	shards_label.add_theme_font_size_override("font_size", 16)
+	shards_label.add_theme_color_override("font_color", Color(0.78, 0.76, 0.7))
+	shards_label.visible = false
+	ui.add_child(shards_label)
+
+	# Forge line: sits above the kindle line so both offers read at the fire.
+	forge_prompt = Label.new()
+	forge_prompt.anchor_left = 0.5
+	forge_prompt.anchor_right = 0.5
+	forge_prompt.anchor_top = 1.0
+	forge_prompt.anchor_bottom = 1.0
+	forge_prompt.offset_left = -380
+	forge_prompt.offset_right = 380
+	forge_prompt.offset_top = -134
+	forge_prompt.offset_bottom = -108
+	forge_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	forge_prompt.add_theme_font_size_override("font_size", 19)
+	forge_prompt.add_theme_color_override("font_color", Color(0.92, 0.8, 0.55))
+	forge_prompt.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+	forge_prompt.add_theme_constant_override("shadow_offset_y", 2)
+	forge_prompt.visible = false
+	ui.add_child(forge_prompt)
 
 	# Bonfire line: the one place the game tells you souls can buy a flask charge.
 	kindle_prompt = Label.new()
@@ -1627,6 +1730,7 @@ func _process(delta: float) -> void:
 		return
 	_update_hud(delta)
 	_update_kindle_prompt()
+	_update_forge_prompt()
 
 ## Event-driven HUD: a bar, a text or a colour is only written when its value
 ## actually moved, so an idle frame costs a handful of float compares and no

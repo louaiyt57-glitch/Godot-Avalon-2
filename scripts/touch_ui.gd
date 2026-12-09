@@ -19,6 +19,7 @@ const WEAPON_LABELS := ["SWORD", "PISTOL", "MAG"]
 
 var wpn_btn: Button
 var kindle_btn: Button
+var forge_btn: Button
 var resin_btn: Button
 var tp_btn: Button
 var guard_btn: Button
@@ -48,6 +49,13 @@ func _process(_delta: float) -> void:
 		kindle_btn.visible = offer
 		if offer:
 			kindle_btn.text = "KND\n%d" % int(g.call("kindle_cost"))
+	# Forge: same rule as the key prompt — shards in hand and a free level.
+	if forge_btn != null:
+		var fg := get_parent()
+		var forge: bool = fg.has_method("forge_offer") and bool(fg.call("forge_offer"))
+		forge_btn.visible = forge
+		if forge:
+			forge_btn.text = "FRG\n%d" % int(fg.call("blade_cost"))
 	if tp_btn == null or player == null:
 		return
 	var n: int = player.tp_charges()
@@ -114,6 +122,12 @@ func _build_ui() -> void:
 		if g.has_method("kindle"):
 			g.call("kindle"), 62)
 	kindle_btn.visible = false
+	# Forge: only while the fire offers a level the pouch can pay for.
+	forge_btn = _button(Vector2(-220, -110), "FRG", Color(0.95, 0.75, 0.35, 0.62), func() -> void:
+		var g := get_parent()
+		if g.has_method("forge_blade"):
+			g.call("forge_blade"), 62)
+	forge_btn.visible = false
 	# Resin: between ATK and LOCK, clears when the pouch empties or the
 	# sword leaves the hand. Amber while the coat burns.
 	resin_btn = _button(Vector2(-110, -240), "RES", Color(1.0, 0.5, 0.18, 0.5), func() -> void:

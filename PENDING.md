@@ -55,3 +55,13 @@ machine and is **not** in that APK.
 6. **Resin numbers on hardware.** 30 s of coat, 1.45× sword damage and the
    4.5 m ember light are first-pass souls numbers; the tail flicker and the
    RES button's 62 px target need a real phone to judge.
+
+## Round 38 — titanite blade
+
+7. **`v1.34-android` release.** `build/avalon-2-v1.34.apk` is built and signed
+   here (versionCode 34); publishing a GitHub release needs a manual approval
+   this routine cannot ask for. Code goes to `feat/fog-gate` (PR #1).
+8. **Forge numbers on hardware.** Shard drop rates (45% / 80%) and the
+   level costs (1, 2, 2, 3, 4) are first-pass souls numbers; so is the +8%
+   per level. The FRG target size and the second prompt line need a real
+   phone at 390 px to judge.

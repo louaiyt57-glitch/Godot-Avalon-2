@@ -419,6 +419,10 @@ func _die() -> void:
 		game.quests.on_lich()
 	if game != null and game.has_method("add_souls"):
 		game.add_souls(soul_value)
+	# Bone shards for the forge: a little under half the skeletons leave one,
+	# two from an elite. The fire brings them back, so the blade can be worked.
+	if game != null and game.has_method("grant_shard") and randf() < (0.8 if elite else 0.45):
+		game.grant_shard(2 if elite else 1)
 	if game != null and game.has_method("spawn_debris"):
 		game.spawn_debris(global_position, 3)
 	if death_tween != null and death_tween.is_valid():

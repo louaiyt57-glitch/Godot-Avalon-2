@@ -35,6 +35,8 @@ static func save_game(game: Node) -> bool:
 		"mana": float(p.get("mana")),
 		"estus": int(p.get("estus")),
 		"resin": int(p.get("resin")),
+		"shards": int(game.get("shards")),
+		"blade_level": int(p.get("blade_level")),
 		"kindles": int(game.get("kindles")),
 		"quest": {
 			"progress": int(q.get("progress")) if q != null else 0,
@@ -92,6 +94,11 @@ static func load_game(game: Node) -> bool:
 		p.set("mana", float(data.get("mana", p.get("max_mana"))))
 		p.set("estus", int(data.get("estus", 3)))
 		p.set("resin", int(data.get("resin", 2)))
+		p.set("blade_level", int(data.get("blade_level", 0)))
+	# The forge is permanent: the level saved with the run survives death.
+	if game.has_method("refresh_shards"):
+		game.set("shards", int(data.get("shards", 0)))
+		game.call("refresh_shards")
 	# Kindling comes before the flask bar: the saved charges sit under the cap
 	# the flame had grown to, and an old save without the field is just ×3.
 	var kindles := int(data.get("kindles", 0))

@@ -159,6 +159,13 @@ var resin := 2
 var resin_until := -1.0
 var resin_light: OmniLight3D = null
 var _resin_ember_at := 0.0
+## Reinforcement: titanite shards taken off the skeletons and burnt into the
+## blade at the fire. Five levels, +8% sword damage each, and a forge glow that
+## wakes up once the blade has been worked a few times.
+const BLADE_MAX := 5
+const BLADE_STEP := 0.08
+var blade_level := 0
+var blade_light: OmniLight3D = null
 var weapon := 0
 
 var state := "move"  # move, roll, attack, bow, cast, dead, drink
@@ -589,6 +596,21 @@ func resin_left() -> float:
 func resin_lit() -> bool:
 	return resin_left() > 0.0
 
+## Sword damage multiplier from the reinforcement level: +8% a level, +40% at
+## +5. Pistol and sorcery keep their own numbers untouched.
+func blade_mult() -> float:
+	return 1.0 + BLADE_STEP * float(blade_level)
+
+func blade_maxed() -> bool:
+	return blade_level >= BLADE_MAX
+
+## The edge cooler colour: the sparks drift from steel-white to forge amber as
+## the blade is worked deeper.
+func blade_spark_color(resin: bool) -> Color:
+	if resin:
+		return Color(1.0, 0.5, 0.16)
+	return Color(0.9, 0.92, 1.0).lerp(Color(1.0, 0.76, 0.38), 0.62 * float(blade_level) / float(BLADE_MAX))
+
 ## Coats the blade in pine resin: one charge buys thirty seconds of fire on
 ## every sword blow. Refused with the pistol or staff out — there is no blade
 ## to coat — and while the last coat still burns.
@@ -943,6 +965,20 @@ func _process(delta: float) -> void:
 		elif resin_light.light_energy > 0.0:
 			resin_light.light_energy = 0.0
 			hit_sparks(weapon_tip.global_position, Color(0.7, 0.62, 0.55))
+	# Forge glow: a reinforced blade keeps a faint ember on the edge, steady so
+	# it reads as the weapon's nature rather than a buff running out.
+	if blade_level >= 3:
+		if blade_light == null:
+			blade_light = OmniLight3D.new()
+			blade_light.light_color = Color(1.0, 0.62, 0.28)
+			blade_light.omni_range = 2.6
+			blade_light.shadow_enabled = false
+			blade_light.light_energy = 0.0
+			weapon_tip.add_child(blade_light)
+		var forge_pulse := 0.86 + 0.14 * sin(Time.get_ticks_msec() * 0.005)
+		blade_light.light_energy = 0.17 * float(blade_level - 2) * forge_pulse
+	elif blade_light != null:
+		blade_light.light_energy = 0.0
 	if rig_root == null:
 		return
 	var target := 0.0
@@ -1207,9 +1243,10 @@ func _do_weapon_effect() -> void:
 			_trinity_ready = false
 		if resin_lit():
 			mult *= RESIN_MULT
+		mult *= blade_mult()
 		var dmg := (40.0 if attack_heavy else 24.0) * float(sheet.get("heavy_mult" if attack_heavy else "sword_mult", 1.0)) * mult
 		_melee_hit(2.1, dmg)
-		_swing_fx(Color(1.0, 0.5, 0.16) if resin_lit() else Color(0.9, 0.92, 1.0))
+		_swing_fx(blade_spark_color(resin_lit()))
 	elif weapon == 1:
 		_muzzle_flash()
 		var lock_mul := 1.0

@@ -493,3 +493,19 @@ All notable, player-facing changes to Avalon II. Newest first.
   south edge. Walk in and it seals behind you; only VHARAK's death dissolves
   it. One box collider plus one unshaded translucent slab, no lights.
 - Checks: `probe_foggate` 10/10, `probe_monster` and `probe_boss` fail=0.
+
+## Round 38 — the forge
+
+- Bone shards off the skeletons: 45% a shard, elites 80% for two, counted on
+  a `SHARDS` line under the souls (hidden while empty).
+- Blade reinforcement at the bonfire: **G** (or the **FRG** touch button)
+  burns shards into the sword, five levels of +8% damage (1, 2, 2, 3, 4
+  shards). A second prompt line above the kindle line prices the next level
+  and says when the pouch is short.
+- The level is permanent across death and is saved; from +3 a steady ember
+  sits on the edge (warm OmniLight on the weapon tip) and the swing sparks
+  shift from steel-white to forge amber.
+- Checks: `probe_forge` 42/42 `fails=0`; `guard`, `backstab`, `resin`,
+  `monster`, `death`, `stats`, `loot` `fails=0`; `menu` `fails=0` without
+  `AVALON_AUTOPLAY`; `parry` fails identically with these changes stashed
+  (probe artefact).
