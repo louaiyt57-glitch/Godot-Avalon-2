@@ -21,6 +21,7 @@ var wpn_btn: Button
 var kindle_btn: Button
 var forge_btn: Button
 var resin_btn: Button
+var warp_btn: Button
 var tp_btn: Button
 var guard_btn: Button
 var guard_index := -1
@@ -56,6 +57,9 @@ func _process(_delta: float) -> void:
 		forge_btn.visible = forge
 		if forge:
 			forge_btn.text = "FRG\n%d" % int(fg.call("blade_cost"))
+	var warp_g := get_parent()
+	if warp_btn != null:
+		warp_btn.visible = warp_g.has_method("warp_offer") and bool(warp_g.call("warp_offer"))
 	if tp_btn == null or player == null:
 		return
 	var n: int = player.tp_charges()
@@ -128,6 +132,12 @@ func _build_ui() -> void:
 		if g.has_method("forge_blade"):
 			g.call("forge_blade"), 62)
 	forge_btn.visible = false
+	# Warp: only while standing at a lit pair of fires.
+	warp_btn = _button(Vector2(-460, -240), "WRP", Color(1.0, 0.72, 0.3, 0.55), func() -> void:
+		var g := get_parent()
+		if g.has_method("warp_to_other_fire"):
+			g.call("warp_to_other_fire"), 62)
+	warp_btn.visible = false
 	# Resin: between ATK and LOCK, clears when the pouch empties or the
 	# sword leaves the hand. Amber while the coat burns.
 	resin_btn = _button(Vector2(-110, -240), "RES", Color(1.0, 0.5, 0.18, 0.5), func() -> void:

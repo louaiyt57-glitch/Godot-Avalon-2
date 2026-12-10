@@ -38,6 +38,7 @@ static func save_game(game: Node) -> bool:
 		"shards": int(game.get("shards")),
 		"blade_level": int(p.get("blade_level")),
 		"kindles": int(game.get("kindles")),
+		"far_fire": bool(game.get("far_fire_found")),
 		"quest": {
 			"progress": int(q.get("progress")) if q != null else 0,
 			"kills": int(q.get("kills")) if q != null else 0,
@@ -107,6 +108,14 @@ static func load_game(game: Node) -> bool:
 		var cap := int(game.call("flask_cap"))
 		p.set("estus_max", cap)
 		p.set("estus", mini(int(p.get("estus")), cap))
+	# A fire seen once stays lit: the warp comes back with the run.
+	if bool(data.get("far_fire", false)):
+		game.set("far_fire_found", true)
+		var far: Node3D = game.get("far_fire")
+		if far != null:
+			var fl = far.get("flames")
+			if fl != null:
+				fl.emitting = true
 	game.set("souls", int(data.get("souls", 0)))
 	game.set("upgrades", int(data.get("upgrades", 0)))
 	if game.has_method("refresh_souls"):

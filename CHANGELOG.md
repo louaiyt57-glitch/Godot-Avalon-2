@@ -509,3 +509,13 @@ All notable, player-facing changes to Avalon II. Newest first.
   `monster`, `death`, `stats`, `loot` `fails=0`; `menu` `fails=0` without
   `AVALON_AUTOPLAY`; `parry` fails identically with these changes stashed
   (probe artefact).
+
+## Round 39 — second bonfire and warping
+- A second campfire out in the open world, just past the dungeon exit, starts
+  dark. Walk up to it once and it lights itself with a flare and a toast line.
+- From either fire, **X** (or the **WRP** touch button) warps you to the other
+  one. The destination fire gives the full rest: bars, flask, world back, run
+  saved — the classic souls shortcut across the map.
+- The discovery is saved, so the far fire stays lit after death or closing.
+- Checks: `probe_warp` 16/16 `fails=0`; regressions `forge`, `kindle`,
+  `stats`, `guard`, `backstab`, `death`, `loot` all `fails=0`.

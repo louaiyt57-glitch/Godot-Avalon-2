@@ -81,7 +81,13 @@ var game_over := false
 ## Bonfire state: how many times the flame has been kindled this run.
 var kindles := 0
 var bonfire: Node3D
+## The far fire: a second bonfire out in the open world, past the dungeon exit.
+## Both fires rest, kindle and forge; once seen, they can be warped between.
+var far_fire: Node3D
+var far_fire_found := false
+var bonfires: Array = []
 var kindle_prompt: Label
+var warp_prompt: Label
 ## Bone shards carried: the currency the forge takes, never the shop.
 var shards := 0
 var shards_label: Label
@@ -353,15 +359,22 @@ func kindle_cost() -> int:
 		return -1
 	return int(KINDLE_COSTS[kindles])
 
-## Standing at the fire with the world running — the prompt is worth showing.
+## Standing at any fire with the world running — the prompt is worth showing.
+## Returns the fire the player is at, or null out in the world.
 func near_bonfire() -> bool:
-	if bonfire == null or player == null or game_over:
-		return false
-	if get_tree().paused:
-		return false
-	var d: Vector3 = bonfire.global_position - player.global_position
-	d.y = 0.0
-	return d.length() < 4.5
+	return _fire_in_reach() != null
+
+func _fire_in_reach() -> Node3D:
+	if player == null or game_over or get_tree().paused:
+		return null
+	for fire in bonfires:
+		if fire == null or not is_instance_valid(fire):
+			continue
+		var d: Vector3 = fire.global_position - player.global_position
+		d.y = 0.0
+		if d.length() < 4.5:
+			return fire
+	return null
 
 ## The burn is offered only when the fire can still grow and the souls are in hand.
 func kindle_offer() -> bool:
@@ -379,8 +392,9 @@ func kindle() -> bool:
 	kindles += 1
 	player.set("estus_max", flask_cap())
 	player.set("estus", flask_cap())
-	if bonfire != null and bonfire.has_method("flare"):
-		bonfire.flare()
+	var fire := _fire_in_reach()
+	if fire != null and fire.has_method("flare"):
+		fire.flare()
 	_toast_line("اللهب يقوى — ESTUS ×%d" % flask_cap())
 	save_run()
 	return true
@@ -435,8 +449,9 @@ func forge_blade() -> bool:
 	refresh_shards()
 	player.set("blade_level", int(player.get("blade_level")) + 1)
 	var level := int(player.get("blade_level"))
-	if bonfire != null and bonfire.has_method("flare"):
-		bonfire.flare()
+	var fire2 := _fire_in_reach()
+	if fire2 != null and fire2.has_method("flare"):
+		fire2.flare()
 	var tip: Node3D = player.get("weapon_tip") as Node3D
 	if tip != null and player.has_method("hit_sparks"):
 		player.call("hit_sparks", tip.global_position, Color(1.0, 0.78, 0.4))
@@ -576,6 +591,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		kindle()
 	if event is InputEventKey and event.pressed and event.keycode == KEY_G:
 		forge_blade()
+	if event is InputEventKey and event.pressed and event.keycode == KEY_X:
+		warp_to_other_fire()
 
 # ---------------------------------------------------------------- world
 
@@ -728,11 +745,75 @@ func _build_arena() -> void:
 	add_child(fx)
 
 func _spawn_bonfire() -> void:
-	bonfire = Node3D.new()
-	bonfire.set_script(BonfireScript)
-	bonfire.name = "Bonfire"
-	bonfire.position = world_info.get("bonfire", Vector3(0, 0, -18)) + Vector3(0, 0.2, 0)
-	add_child(bonfire)
+	bonfire = _make_fire(world_info.get("bonfire", Vector3(0, 0, -18)) + Vector3(0, 0.2, 0), "Bonfire")
+	far_fire = _make_fire(Vector3(72.0, 0.0, 14.0), "Bonfire2")
+	# Dark until first found: the open-world fire starts unlit.
+	var fl = far_fire.get("flames")
+	if fl != null:
+		fl.emitting = false
+	var li = far_fire.get("light")
+	if li != null:
+		li.light_energy = 0.0
+
+func _make_fire(pos: Vector3, fire_name: String) -> Node3D:
+	var fire := Node3D.new()
+	fire.set_script(BonfireScript)
+	fire.name = fire_name
+	fire.position = pos
+	add_child(fire)
+	bonfires.append(fire)
+	return fire
+
+## The warp: at either fire, X (or the WRP button) carries you to the other
+## one. The destination fire does the rest itself — full bars, flask, world
+## back, run saved — and the warp only exists once the far fire has been seen.
+func warp_offer() -> bool:
+	return far_fire_found and _fire_in_reach() != null
+
+func warp_to_other_fire() -> bool:
+	if not warp_offer():
+		return false
+	var here := _fire_in_reach()
+	var target: Node3D = far_fire if here == bonfire else bonfire
+	player.global_position = target.global_position + Vector3(0, 1.0, 2.2)
+	player.velocity = Vector3.ZERO
+	target.call("flare")
+	_toast_line("انتقلت إلى النار الأخرى — العالم عاد والحقيّ ممتلئ")
+	return true
+
+## The far fire stays dark until the player walks up to it for the first time.
+var _check_far_fire_t := 0.0
+
+func _check_far_fire(delta: float) -> void:
+	if far_fire_found or far_fire == null or player == null:
+		return
+	_check_far_fire_t += delta
+	if _check_far_fire_t < 0.4:
+		return
+	_check_far_fire_t = 0.0
+	var d: Vector3 = far_fire.global_position - player.global_position
+	d.y = 0.0
+	if d.length() < 7.0:
+		far_fire_found = true
+		var fl = far_fire.get("flames")
+		if fl != null:
+			fl.emitting = true
+		far_fire.call("flare")
+		_toast_line("نار جديدة اشتعلت — يمكنك الآن الانتقال بين النارين (X)")
+		save_run()
+
+func _update_warp_prompt() -> void:
+	if warp_prompt == null:
+		return
+	if _fire_in_reach() == null:
+		warp_prompt.visible = false
+		return
+	if not far_fire_found:
+		warp_prompt.text = "نار مهجورة — اقترب منها لتُضاء"
+		warp_prompt.visible = true
+		return
+	warp_prompt.text = "X — انتقل إلى النار الأخرى · العالم يعود والحقيّ ممتلئ"
+	warp_prompt.visible = true
 
 func _spawn_player() -> void:
 	player = CharacterBody3D.new()
@@ -1061,6 +1142,24 @@ func _build_ui() -> void:
 	kindle_prompt.add_theme_constant_override("shadow_offset_y", 2)
 	kindle_prompt.visible = false
 	ui.add_child(kindle_prompt)
+
+	# Warp line: sits above the forge line; only shows at a fire.
+	warp_prompt = Label.new()
+	warp_prompt.anchor_left = 0.5
+	warp_prompt.anchor_right = 0.5
+	warp_prompt.anchor_top = 1.0
+	warp_prompt.anchor_bottom = 1.0
+	warp_prompt.offset_left = -380
+	warp_prompt.offset_right = 380
+	warp_prompt.offset_top = -168
+	warp_prompt.offset_bottom = -142
+	warp_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	warp_prompt.add_theme_font_size_override("font_size", 19)
+	warp_prompt.add_theme_color_override("font_color", Color(1.0, 0.72, 0.3))
+	warp_prompt.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+	warp_prompt.add_theme_constant_override("shadow_offset_y", 2)
+	warp_prompt.visible = false
+	ui.add_child(warp_prompt)
 
 	weapon_label = Label.new()
 	# top-right, under the pause button: the centred hint toast owns the middle row
@@ -1731,6 +1830,8 @@ func _process(delta: float) -> void:
 	_update_hud(delta)
 	_update_kindle_prompt()
 	_update_forge_prompt()
+	_check_far_fire(delta)
+	_update_warp_prompt()
 
 ## Event-driven HUD: a bar, a text or a colour is only written when its value
 ## actually moved, so an idle frame costs a handful of float compares and no
