@@ -3,6 +3,14 @@
 Things this run skipped because they need approval (or a machine I do not have).
 Nothing here has been done.
 
+0. **Publish the `v1.36-android` release.** `build/avalon-2-v1.36.apk`
+   (41,702,781 bytes, versionCode 36, signed, arm64) is built and verified
+   locally; creating the GitHub release needs approval, so it stays on this
+   machine. The bleed numbers (10% burst, 2.6 s hold, 18/s decay, 19 per
+   skeleton cut, 1.45× elites) are a first pass and want a real phone: the
+   question is whether the bar reads clearly at 4 px and whether a boss
+   phase-3 bite (20 buildup) bursts too fast.
+
 1. **Play-test on a real phone.** All checks ran headless on this machine:
    the stat sheet's touch feel, the 54 px +/- buttons at real DPI, the four-tab
    skill panel on a 390 px screen with 24 rows, the 50 px buy buttons, the
