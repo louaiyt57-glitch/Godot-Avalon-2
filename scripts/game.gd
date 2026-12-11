@@ -95,6 +95,8 @@ var forge_prompt: Label
 
 var hp_fill: ColorRect
 var st_fill: ColorRect
+var bleed_fill: ColorRect
+var bleed_bg: ColorRect
 var focus_tag: Label
 var mp_fill: ColorRect
 var hp_text: Label
@@ -778,6 +780,7 @@ func warp_to_other_fire() -> bool:
 	player.global_position = target.global_position + Vector3(0, 1.0, 2.2)
 	player.velocity = Vector3.ZERO
 	target.call("flare")
+	player.call("clear_bleed")
 	_toast_line("انتقلت إلى النار الأخرى — العالم عاد والحقيّ ممتلئ")
 	return true
 
@@ -829,6 +832,7 @@ func _spawn_player() -> void:
 	probe_light.position = Vector3(0, 1.0, 0)
 	player.add_child(probe_light)
 	player.died.connect(report_player_death)
+	player.connect("bled", _on_bled)
 	player.set("estus_max", flask_cap())
 	player.set("estus", flask_cap())
 	if stats != null:
@@ -1063,6 +1067,22 @@ func _build_ui() -> void:
 	hp_fill = _bar(ui, dyn, Vector2(24, 22), Vector2(340, 18), Color(0.62, 0.10, 0.10))
 	st_fill = _bar(ui, dyn, Vector2(24, 46), Vector2(260, 12), Color(0.35, 0.52, 0.18))
 	mp_fill = _bar(ui, dyn, Vector2(24, 64), Vector2(200, 12), Color(0.22, 0.34, 0.62))
+	# Bleed bar: a thin crimson line tucked between health and stamina, hidden
+	# until the first cut lands. Souls shows status buildup right under health.
+	bleed_bg = ColorRect.new()
+	bleed_bg.color = Color(0.10, 0.02, 0.02, 0.75)
+	bleed_bg.position = Vector2(24, 41)
+	bleed_bg.size = Vector2(340, 4)
+	bleed_bg.visible = false
+	bleed_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(bleed_bg)
+	bleed_fill = ColorRect.new()
+	bleed_fill.color = Color(0.66, 0.06, 0.06)
+	bleed_fill.position = Vector2(25, 42)
+	bleed_fill.size = Vector2(0, 2)
+	bleed_fill.visible = false
+	bleed_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dyn.add_child(bleed_fill)
 	focus_tag = Label.new()
 	focus_tag.text = "FOCUS"
 	focus_tag.position = Vector2(232, 58)
@@ -1683,6 +1703,11 @@ func _cycle_volume() -> void:
 	_refresh_settings_buttons()
 
 
+## A full bleed bar tore open: the toast names it so the burst is never a
+## mystery hit, and the HUD flash is already running from the damage.
+func _on_bled(amount: float) -> void:
+	_toast_line("نزيف — %d ضرر" % int(round(amount)))
+
 func _toast_line(text: String) -> void:
 	if quests != null and quests.get("toast") != null:
 		var t: Label = quests.toast
@@ -1892,6 +1917,20 @@ func _update_hud(delta: float) -> void:
 	if absf(mp_ratio - float(_hud_cache.get("mp", -1.0))) > 0.003:
 		_hud_cache["mp"] = mp_ratio
 		mp_fill.size.x = 196.0 * mp_ratio
+
+	# Bleed: hidden at zero, and it pulses white-hot red once the bar is over
+	# two thirds — the moment to break off and let the wound close.
+	var bl_ratio: float = clampf(float(player.call("bleed_ratio")), 0.0, 1.0)
+	var bl_on := bl_ratio > 0.001
+	if bleed_bg.visible != bl_on:
+		bleed_bg.visible = bl_on
+		bleed_fill.visible = bl_on
+		if bl_on:
+			_hud_cache["bl"] = -1.0
+	if bl_on and absf(bl_ratio - float(_hud_cache.get("bl", -1.0))) > 0.002:
+		_hud_cache["bl"] = bl_ratio
+		bleed_fill.size.x = 338.0 * bl_ratio
+		bleed_fill.color = Color(1.0, 0.18, 0.12) if bl_ratio > 0.66 else Color(0.66, 0.06, 0.06)
 
 	# Warning flash only runs while the warning is on: no sin() cost otherwise.
 	var warn_st := st_ratio <= 0.01

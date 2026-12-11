@@ -20,6 +20,10 @@ var _aura_color := Color(1.0, 0.35, 0.1)
 var actor: Node3D = null
 var attack_pattern := 0
 
+## The wyrm's bite drags hooked teeth; phase 3 bites cut deeper into the bar.
+func bleed_power() -> float:
+	return 12.0 + 4.0 * float(phase - 1)
+
 func _ready() -> void:
 	add_to_group("enemies")
 	add_to_group("boss")

@@ -23,8 +23,23 @@ const PARRY_STUN := 1.9
 
 const Bestiary := preload("res://scripts/bestiary.gd")
 
+## What each species adds to the player's bleed bar with a landing blow. Only
+## teeth and rusted steel draw blood; the lich and sorcery paths leave none.
+const BLEED_POWER := {
+	"skeleton": 19.0, "minion": 12.0, "croc": 15.0, "cobra": 17.0,
+	"spider": 11.0, "hornet": 9.0, "rat": 7.0, "bat": 7.0,
+	"raven": 6.0, "wolf": 9.0, "fox": 6.0, "boar": 8.0,
+	"bear": 14.0, "tiger": 15.0, "crab": 10.0, "mantis": 12.0,
+}
+
 var species := ""
 var elite := false
+
+## Bleed per landing blow; elites cut deeper. 0 for anything without teeth.
+func bleed_power() -> float:
+	if not BLEED_POWER.has(species):
+		return 0.0
+	return float(BLEED_POWER[species]) * (1.45 if elite else 1.0)
 var height := 1.7
 var chase_speed := CHASE_SPEED
 var shape_node: CollisionShape3D

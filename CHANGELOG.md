@@ -1,3 +1,34 @@
+## Unreleased — the bleeding wound
+
+### Added
+- `scripts/player.gd`: the game's first status effect. A cut from a creature
+  with teeth or rusted steel tops up a crimson **bleed** bar (0–100) instead of
+  only taking health. The bar holds for **2.6 s** after the last cut, then
+  closes at **18/s**. At a full bar the wound **bursts**: **10% of max health**
+  straight through a guard, a blood ring on screen, the line «نزيف — N ضرر»,
+  and a **1.2 s** grace before it can build again. `bleed_cut()`,
+  `bleed_tick()` and `clear_bleed()` are the API; `bled(amount)` is the signal.
+- `scripts/enemy.gd`: `bleed_power()` per species — 19 skeleton, 12 minion, 17
+  cobra, 15 croc, 14 bear, 15 tiger, 11 spider, 10 crab, 9 wolf/hornet, 8 boar,
+  7 rat/bat, 6 raven/fox; elites **1.45×**. The lich and every sorcery path
+  draw no blood.
+- `scripts/boss.gd`: Vharak's bite drags hooked teeth, 12 bleed in phase 1 and
+  16/20 in the later phases.
+- `scripts/game.gd`: a thin crimson bar under the health bar, hidden at zero,
+  turning white-hot red past two thirds — the cue to break off and let the
+  wound close.
+
+### Changed
+- `scripts/player.gd`: a guard turns aside **45%** of the buildup but never all
+  of it, so blocking a rusted blade still fills the bar. Revive and warping
+  between fires close the wound; death wipes it.
+- `scripts/game.gd`: `warp_to_other_fire()` clears the wound along with the
+  refill.
+
+### Checks
+- `probe_bleed` 30 checks `fails=0`; regressions `guard`, `backstab`, `estus`,
+  `forge`, `warp`, `death`, `loot` all `fails=0`.
+
 ## Unreleased — the burning blade
 
 ### Added

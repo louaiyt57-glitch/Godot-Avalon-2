@@ -41,6 +41,18 @@ const PARRY_WINDOW := 0.26
 const PARRY_MISS_LOCK := 0.7
 const PARRY_STAMINA := 6.0
 
+# Bleed: fangs and rusted steel open a wound that keeps building instead of
+# hurting at once. The crimson bar under health fills cut by cut; a guard turns
+# half the buildup aside but never all of it. When the bar fills, the wound
+# tears open for a share of max health, then the bar closes and the grace keeps
+# a second burst from chaining straight onto the first.
+const BLEED_MAX := 100.0
+const BLEED_HOLD := 2.6      # seconds before the wound stops being reopened
+const BLEED_DECAY := 18.0    # bar lost per second once it starts closing
+const BLEED_BURST := 0.10    # share of max health torn open at a full bar
+const BLEED_LOCK := 1.2      # grace after a burst before it can build again
+const BLEED_BLOCKED := 0.55  # buildup that survives a guard
+
 # Estus: the flask comes up in the left hand and the heal lands at the gulp,
 # not on the button press. The charge is spent the moment the hand moves, so a
 # blow that lands mid-drink cancels the whole swallow.
@@ -84,8 +96,57 @@ var _parry_open_until := -100.0
 var _parry_ready_after := -100.0
 var parry_count := 0
 
+## Bleed: bleed is the live bar (0..BLEED_MAX), _bleed_hold the seconds left
+## before it starts closing, bleed_bursts how many times it has torn open.
+signal bled(amount: float)
+var bleed := 0.0
+var _bleed_hold := 0.0
+var _bleed_lock_until := -100.0
+var bleed_bursts := 0
+
 func now_s() -> float:
 	return Time.get_ticks_msec() / 1000.0
+
+## A cut lands: buildup toward the burst. Any attacker that carries fangs or
+## rusted steel calls this through take_hit.
+func bleed_cut(amount: float) -> void:
+	if state == "dead" or amount <= 0.0:
+		return
+	bleed = minf(bleed + amount, BLEED_MAX)
+	_bleed_hold = BLEED_HOLD
+	if bleed >= BLEED_MAX and now_s() >= _bleed_lock_until:
+		_burst_bleed()
+
+## The wound closes on its own once nothing has reopened it for BLEED_HOLD.
+func bleed_tick(delta: float) -> void:
+	if bleed <= 0.0:
+		return
+	if _bleed_hold > 0.0:
+		_bleed_hold -= delta
+		return
+	bleed = maxf(bleed - BLEED_DECAY * delta, 0.0)
+
+func _burst_bleed() -> void:
+	bleed = 0.0
+	_bleed_hold = 0.0
+	_bleed_lock_until = now_s() + BLEED_LOCK
+	bleed_bursts += 1
+	var torn := max_hp * BLEED_BURST
+	hp = maxf(hp - torn, 0.0)
+	_sfx("hit_heavy", 0.55, 1.0)
+	if motor != null:
+		motor.add_shake(0.85)
+	bled.emit(torn)
+	if hp <= 0.0:
+		_die()
+
+## Rest and revival close the wound completely.
+func clear_bleed() -> void:
+	bleed = 0.0
+	_bleed_hold = 0.0
+
+func bleed_ratio() -> float:
+	return bleed / BLEED_MAX
 
 func sk(key: String, fallback: float) -> float:
 	return float(sk_effects.get(key, fallback))
@@ -698,6 +759,7 @@ func _physics_process(delta: float) -> void:
 		buffer_time -= delta
 	if combat != null:
 		combat.tick(delta)
+	bleed_tick(delta)
 	_update_foot_ik(delta)
 
 	if Input.is_key_pressed(KEY_1): _select_weapon(0)
@@ -1547,6 +1609,12 @@ func take_hit(dmg: float, from: Vector3, attacker: Node = null) -> void:
 				motor.add_shake(0.9)
 	hp -= dmg
 	hp = maxf(hp, 0.0)  # never display or store negative health
+	# Fangs and rusted steel keep the wound open: a guard halves the buildup but
+	# never stops it, so the crimson bar keeps climbing while you block.
+	if attacker != null and attacker.has_method("bleed_power"):
+		var bp := float(attacker.call("bleed_power"))
+		if bp > 0.0:
+			bleed_cut(bp * (BLEED_BLOCKED if blocked else 1.0))
 	if not blocked and motor != null:
 		motor.add_shake(0.5)
 	if hp <= 0.0:
@@ -1584,6 +1652,7 @@ func _die() -> void:
 	resin_until = -1.0
 	if resin_light != null:
 		resin_light.light_energy = 0.0
+	clear_bleed()
 	_sfx("death", 1.0)
 	state = "dead"
 	dead_immune = true
@@ -1599,6 +1668,7 @@ func revive(pos: Vector3) -> void:
 	hp = max_hp
 	stamina = max_stamina
 	mana = max_mana
+	clear_bleed()
 	if combat != null:
 		combat.focus = combat.max_focus
 	estus = estus_max
