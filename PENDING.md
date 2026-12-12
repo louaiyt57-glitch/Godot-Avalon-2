@@ -73,3 +73,14 @@ machine and is **not** in that APK.
    level costs (1, 2, 2, 3, 4) are first-pass souls numbers; so is the +8%
    per level. The FRG target size and the second prompt line need a real
    phone at 390 px to judge.
+
+## Round 41 — sorcery in the maze
+
+9. **`v1.37-android` release.** `build/avalon-2-v1.37.apk` is built and signed
+   here (versionCode 37); publishing a GitHub release needs a manual approval
+   this routine cannot ask for. Code goes to `feat/fog-gate` (PR #1).
+10. **Caster numbers on hardware.** The 0.85 s channel, 13.5 m/s bolt, 23
+    damage and 3.2 s cooldown are first-pass souls numbers read headless. On a
+    phone the question is whether the violet orb is a readable tell at 390 px
+    and whether the bolt is dodgeable at touch latency; both need a real
+    device.

@@ -21,6 +21,17 @@ const RIPOSTE_MULT := 2.4
 const RIPOSTE_WINDOW := 2.1
 const PARRY_STUN := 1.9
 
+## Sorcery. The lich is the one body that casts: it holds its distance, winds
+## up a soul bolt for CAST_WINDUP and throws it. Inside CAST_NEAR it backs off
+## instead of swinging, so closing the gap is the answer to it.
+const CASTERS := ["lich"]
+const CAST_NEAR := 4.5
+const CAST_FAR := 17.0
+const CAST_WINDUP := 0.85
+const CAST_RECOVER := 0.75
+const CAST_COOLDOWN := 3.2
+const CAST_SPEED := 13.5
+
 const Bestiary := preload("res://scripts/bestiary.gd")
 
 ## What each species adds to the player's bleed bar with a landing blow. Only
@@ -57,6 +68,13 @@ var player: Node3D = null
 var model: Node3D
 var actor: Node3D = null
 var body_mat: StandardMaterial3D
+## Seconds left before the lich may cast again.
+var cast_cd := 0.0
+var _cast_orb: MeshInstance3D = null
+
+## Only the lich carries sorcery; everything else swings steel.
+func is_caster() -> bool:
+	return species in CASTERS
 
 func _ready() -> void:
 	var blob := MeshInstance3D.new()
@@ -144,6 +162,21 @@ func _build_model() -> void:
 		c2.height = maxf(0.8, height)
 		shape_node.shape = c2
 		shape_node.position.y = height * 0.5
+		_cast_orb = null
+		if is_caster():
+			# A violet spark gathered at the staff hand; invisible until a cast
+			# begins, so an idle lich costs nothing to draw.
+			var orb := MeshInstance3D.new()
+			var osm := SphereMesh.new()
+			osm.radius = 0.16
+			osm.height = 0.32
+			orb.mesh = osm
+			orb.material_override = _glow(Color(0.62, 0.42, 1.0))
+			orb.position = Vector3(0.22, height * 0.72, 0.32)
+			orb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			orb.visible = false
+			model.add_child(orb)
+			_cast_orb = orb
 		return
 	var vis := Node3D.new()
 	vis.set_script(preload("res://scripts/actor_model.gd"))
@@ -220,6 +253,8 @@ func _physics_process(delta: float) -> void:
 	to_p.y = 0
 	var dist := to_p.length()
 	var moving := false
+	if cast_cd > 0.0:
+		cast_cd -= delta
 	if _update_lod(dist, delta):
 		_update_anim()
 	match state:
@@ -240,10 +275,21 @@ func _physics_process(delta: float) -> void:
 			if state_time <= 0.0:
 				state = "chase"
 		"chase":
-			if dist < ATTACK_RANGE:
+			if is_caster() and cast_cd <= 0.0 and dist < CAST_FAR and dist > CAST_NEAR and _has_los():
+				state = "cast_windup"
+				state_time = CAST_WINDUP
+				cast_cd = CAST_COOLDOWN
+			elif dist < ATTACK_RANGE:
+				# Staff at arm's length: even the caster swings when cornered.
 				state = "windup"
 				_swing += 1
 				state_time = 0.7
+			elif is_caster() and dist <= CAST_NEAR:
+				# Give ground rather than trade blows at staff-and-a-half.
+				var away := -to_p.normalized() if dist > 0.05 else Vector3.ZERO
+				velocity.x = away.x * chase_speed * 0.8
+				velocity.z = away.z * chase_speed * 0.8
+				moving = true
 			elif dist < SIGHT_RANGE:
 				var d := to_p.normalized()
 				velocity.x = d.x * chase_speed
@@ -252,6 +298,22 @@ func _physics_process(delta: float) -> void:
 			else:
 				velocity.x = move_toward(velocity.x, 0, 10 * delta)
 				velocity.z = move_toward(velocity.z, 0, 10 * delta)
+		"cast_windup":
+			# Feet planted, orb swelling: the tell the bolt is coming.
+			state_time -= delta
+			velocity.x = 0
+			velocity.z = 0
+			var t := 1.0 - clampf(state_time / CAST_WINDUP, 0.0, 1.0)
+			if _cast_orb != null:
+				_cast_orb.visible = true
+				_cast_orb.scale = Vector3.ONE * (0.4 + 1.6 * t)
+				var om := _cast_orb.material_override as StandardMaterial3D
+				if om != null:
+					om.emission_energy_multiplier = 2.0 + 7.0 * t
+			if state_time <= 0.0:
+				_fire_bolt()
+				state = "cast_recover"
+				state_time = CAST_RECOVER
 		"windup":
 			state_time -= delta
 			velocity.x = 0
@@ -271,6 +333,15 @@ func _physics_process(delta: float) -> void:
 			if state_time <= 0.0:
 				state = "recover"
 				state_time = 0.9
+		"cast_recover":
+			state_time -= delta
+			if _cast_orb != null:
+				_cast_orb.visible = false
+				var om2 := _cast_orb.material_override as StandardMaterial3D
+				if om2 != null:
+					om2.emission_energy_multiplier = 2.0
+			if state_time <= 0.0:
+				state = "chase"
 		"recover":
 			state_time -= delta
 			if state_time <= 0.0:
@@ -308,10 +379,38 @@ func _try_hit_player() -> void:
 		if faces and player.has_method("take_hit"):
 			player.take_hit(damage, global_position, self)
 
+## Line of sight for a cast: the maze is walls, and a bolt loosed into stone is
+## a wasted windup the player learns nothing from.
+func _has_los() -> bool:
+	if player == null:
+		return false
+	var space := get_world_3d().direct_space_state
+	if space == null:
+		return true
+	var a := global_position + Vector3.UP * 1.35
+	var b: Vector3 = player.global_position + Vector3.UP * 0.9
+	var q := PhysicsRayQueryParameters3D.create(a, b, Layers.WORLD)
+	q.collide_with_areas = false
+	q.collide_with_bodies = true
+	return space.intersect_ray(q).is_empty()
+
+## Looses the soul bolt. Aim is taken at the moment of release, so a roll or a
+## step sideways during the 0.85 s channel makes it miss.
+func _fire_bolt() -> void:
+	if player == null:
+		return
+	var g := _game()
+	if g == null or not g.has_method("enemy_bolt"):
+		return
+	var from := global_position + Vector3.UP * 1.35
+	var aim: Vector3 = player.global_position + Vector3.UP * 0.7
+	g.enemy_bolt(from, aim, damage * 1.15, CAST_SPEED, self)
+	_sfx("whoosh", 0.7)
+
 ## A committed swing (or a stagger) locks the body's facing: that is the beat
 ## the player rolls through to get behind the shoulders for a backstab.
 func _committed() -> bool:
-	return state in ["awaken", "windup", "attack", "recover", "stagger"]
+	return state in ["awaken", "windup", "attack", "recover", "stagger", "cast_windup", "cast_recover"]
 
 ## True when the attacker stands behind the last direction this body faced.
 ## Enemy rigs front +Z (their yaw is atan2(x, z) toward the player), so the
@@ -393,6 +492,10 @@ func _update_anim() -> void:
 			# The swing clip is chosen once per attack, so a three-hit combo
 			# alternates chop / diagonal slice / stab instead of the same swing.
 			actor.play(ATTACK_CLIPS[_swing % ATTACK_CLIPS.size()], 0.12, 1.0)
+		"cast_windup", "cast_recover":
+			# The lich's only gesture clip is its cast; play it slow so the
+			# windup reads as a channel you can run out of.
+			actor.play("attack", 0.12, 0.62)
 		"stagger":
 			actor.play("hurt", 0.08, 1.2, true)
 		"dead":

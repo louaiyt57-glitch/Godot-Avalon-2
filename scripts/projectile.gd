@@ -108,7 +108,12 @@ func _physics_process(delta: float) -> void:
 	var to := from + dir * speed * delta
 	var space := get_world_3d().direct_space_state
 	if space != null:
-		var q := PhysicsRayQueryParameters3D.create(from, to, Layers.WORLD | Layers.ACTOR)
+		# Player shots test world and actors; a bolt aimed at the player has to
+		# see the player's own layer too or it sails straight through them.
+		var mask := Layers.WORLD | Layers.ACTOR
+		if target_group == "player":
+			mask |= Layers.PLAYER
+		var q := PhysicsRayQueryParameters3D.create(from, to, mask)
 		q.collide_with_areas = false
 		q.collide_with_bodies = true
 		q.hit_from_inside = false

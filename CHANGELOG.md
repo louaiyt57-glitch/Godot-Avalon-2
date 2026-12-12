@@ -1,4 +1,20 @@
-## Unreleased — the bleeding wound
+## Unreleased — sorcery in the maze
+
+### Added
+- `scripts/enemy.gd`: the lich is the first body that casts. In the band
+  **4.5–17 m** and with clear line of sight it plants its feet for a **0.85 s**
+  channel — a violet orb swelling in its hand is the only tell — then looses a
+  **soul bolt** (13.5 m/s, 23 damage). The bolt stops on a wall, and aim is
+  taken at release, so a roll or a side step during the channel makes it miss.
+  Inside 4.5 m it **backs away** instead of swinging, so pinning it against a
+  wall is the answer. Cooldown 3.2 s; skeletons, beasts and the wyrm never cast.
+- `scripts/game.gd`: `enemy_bolt(from, aim, dmg, speed, src)` fires the pooled
+  projectile at the player group, self-lit so it reads in the dark maze.
+
+### Fixed
+- `scripts/projectile.gd`: shots aimed at the player now test the player's
+  collision layer; before, a bolt learned toward the player passed through them
+  and read as a dodge that never landed.
 
 ### Added
 - `scripts/player.gd`: the game's first status effect. A cut from a creature

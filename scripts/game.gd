@@ -955,6 +955,24 @@ func spawn_heal_fx(at: Vector3) -> void:
 	fx.cast(chest, Color(1.0, 0.66, 0.22), false)
 	fx.sparks(chest, Color(1.0, 0.78, 0.32), 7)
 
+## Sorcery aimed at the player: a soul bolt from the lich's hand. It is a slow,
+## fat, self-lit pink-violet sphere so it reads against the dark maze and can be
+## rolled through, and it dies on the first thing it touches.
+func enemy_bolt(from: Vector3, aim: Vector3, dmg: float, speed: float, src: Node3D) -> void:
+	if proj_pool == null:
+		return
+	var proj: Node3D = proj_pool.acquire()
+	if proj == null:
+		return
+	proj.pool = proj_pool
+	proj.setup(dmg, speed, Color(0.72, 0.44, 1.0), "player", "bolt")
+	proj.pierce = 0
+	proj.on_hit = Callable()
+	var dir := (aim - from).normalized()
+	proj.dir = dir
+	proj.shooter = src
+	proj.global_position = from + dir * 0.7
+
 ## A parried blow: a hot white ring where the blade caught the steel and a
 ## fan of sparks, with no light and no particles of its own.
 func spawn_parry_fx(at: Vector3) -> void:
