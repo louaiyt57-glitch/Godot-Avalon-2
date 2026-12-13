@@ -146,6 +146,23 @@ static func build_maze(parent: Node3D, x0: float, z0: float, cells: int, cell: f
 	open_e[mid][0] |= 8
 	open_e[mid][cells - 1] |= 2
 
+	# One closed east edge, away from the exit, becomes the secret door: that
+	# stretch of wall is replaced by a doorway, and a sealed alcove is built
+	# beyond it. The caller plugs the doorway with an illusory wall.
+	var secret_r := -1
+	for k in range(1, cells):
+		var rr: int = (mid + k) % cells
+		if rr == mid:
+			continue
+		if (open_e[rr][cells - 1] & 2) == 0:
+			secret_r = rr
+			break
+	const DOOR_OPEN := 5.0
+	const DOOR_H := 3.5
+	const ROOM_W := 6.5
+	const ROOM_L := 6.4
+	var secret_cz := (float(secret_r) + 0.5) * cell if secret_r >= 0 else 0.0
+
 	# --- walls for every closed edge ---
 	for r in cells:
 		for c in cells:
@@ -161,9 +178,33 @@ static func build_maze(parent: Node3D, x0: float, z0: float, cells: int, cell: f
 			if r == cells - 1 and (m & 4) == 0:
 				walls.box(Vector3(bx + cell * 0.5, wall_h * 0.5, bz + cell), Vector3(cell + t, wall_h, t))
 				_box_shape(body, Vector3(bx + cell * 0.5, wall_h * 0.5, bz + cell), Vector3(cell + t, wall_h, t))
-			if c == cells - 1 and (m & 2) == 0:
+			if c == cells - 1 and (m & 2) == 0 and r != secret_r:
 				walls.box(Vector3(bx + cell, wall_h * 0.5, bz + cell * 0.5), Vector3(t, wall_h, cell + t))
 				_box_shape(body, Vector3(bx + cell, wall_h * 0.5, bz + cell * 0.5), Vector3(t, wall_h, cell + t))
+
+	if secret_r >= 0:
+		# Piers and a header stay where that whole wall used to be, leaving a
+		# 5 m x 3.5 m doorway; the alcove sits beyond it, cut off from the maze.
+		var edge := cell + t
+		var pier := (edge - DOOR_OPEN) * 0.5
+		for s in [-1.0, 1.0]:
+			var pz: float = secret_cz + s * (DOOR_OPEN * 0.5 + pier * 0.5)
+			walls.box(Vector3(span, wall_h * 0.5, pz), Vector3(t, wall_h, pier))
+			_box_shape(body, Vector3(span, wall_h * 0.5, pz), Vector3(t, wall_h, pier))
+		var head_h := wall_h - DOOR_H
+		walls.box(Vector3(span, DOOR_H + head_h * 0.5, secret_cz), Vector3(t, head_h, DOOR_OPEN))
+		_box_shape(body, Vector3(span, DOOR_H + head_h * 0.5, secret_cz), Vector3(t, head_h, DOOR_OPEN))
+		var rcx: float = span + ROOM_W * 0.5
+		floor_s.box(Vector3(rcx, -0.12, secret_cz), Vector3(ROOM_W, 0.24, ROOM_L))
+		_box_shape(body, Vector3(rcx, -0.12, secret_cz), Vector3(ROOM_W, 0.24, ROOM_L))
+		walls.box(Vector3(span + ROOM_W + 0.35, wall_h * 0.5, secret_cz), Vector3(t, wall_h, ROOM_L + t))
+		_box_shape(body, Vector3(span + ROOM_W + 0.35, wall_h * 0.5, secret_cz), Vector3(t, wall_h, ROOM_L + t))
+		for s in [-1.0, 1.0]:
+			var sz: float = secret_cz + s * (ROOM_L * 0.5 + 0.35)
+			walls.box(Vector3(rcx, wall_h * 0.5, sz), Vector3(ROOM_W + t, wall_h, t))
+			_box_shape(body, Vector3(rcx, wall_h * 0.5, sz), Vector3(ROOM_W + t, wall_h, t))
+		ceil_s.box(Vector3(rcx, wall_h + 0.2, secret_cz), Vector3(ROOM_W + t, 0.4, ROOM_L + t))
+		_box_shape(body, Vector3(rcx, wall_h + 0.2, secret_cz), Vector3(ROOM_W + t, 0.4, ROOM_L + t))
 
 	# tall ceiling: the whole hall is roofed at ceil_y, so it reads as one giant
 	# chamber, dark, with the player's lantern the only light inside
@@ -204,6 +245,33 @@ static func build_maze(parent: Node3D, x0: float, z0: float, cells: int, cell: f
 		flame.position = Vector3(bx, 3.0, bz)
 		root.add_child(flame)
 
+	# A guttering candle in the alcove: without it the secret reads as a black
+	# hole once the wall falls, and the chest would be invisible on a phone.
+	if secret_r >= 0:
+		var candle := OmniLight3D.new()
+		candle.position = Vector3(span + ROOM_W - 1.0, 2.4, secret_cz)
+		candle.light_color = Color(1.0, 0.68, 0.34)
+		candle.light_energy = 2.4
+		candle.omni_range = 9.0
+		candle.omni_attenuation = 1.2
+		candle.shadow_enabled = false
+		root.add_child(candle)
+		var glow := MeshInstance3D.new()
+		var gm := SphereMesh.new()
+		gm.radius = 0.16
+		gm.height = 0.38
+		gm.radial_segments = 6
+		gm.rings = 3
+		var gmat := StandardMaterial3D.new()
+		gmat.albedo_color = Color(1.0, 0.58, 0.22)
+		gmat.emission_enabled = true
+		gmat.emission = Color(1.0, 0.5, 0.18)
+		gmat.emission_energy_multiplier = 3.0
+		gm.material = gmat
+		glow.mesh = gm
+		glow.position = Vector3(span + ROOM_W - 1.0, 2.2, secret_cz)
+		root.add_child(glow)
+
 	# cells that are far from the entrance, for skeleton spawns
 	var spots: Array = []
 	for r in cells:
@@ -217,6 +285,12 @@ static func build_maze(parent: Node3D, x0: float, z0: float, cells: int, cell: f
 		"entrance": Vector3(x0 - 1.5, 0.0, z0 + (float(mid) + 0.5) * cell),
 		"exit": Vector3(x0 + span + 1.5, 0.0, z0 + (float(mid) + 0.5) * cell),
 		"lich": Vector3(x0 + span - cell * 1.5, 0.0, z0 + (float(mid) + 0.5) * cell),
+		"secret": {} if secret_r < 0 else {
+			"door": Vector3(x0 + span, 0.0, z0 + secret_cz),
+			"room": Vector3(x0 + span + ROOM_W * 0.55, 0.0, z0 + secret_cz),
+			"open": DOOR_OPEN,
+			"height": DOOR_H,
+		},
 	}
 
 ## Medieval town: curtain wall with a gate on the west, a keep, and a grid of

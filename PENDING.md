@@ -84,3 +84,18 @@ machine and is **not** in that APK.
     phone the question is whether the violet orb is a readable tell at 390 px
     and whether the bolt is dodgeable at touch latency; both need a real
     device.
+
+## Round 42 — the illusory wall
+
+11. **APK `v1.38-android`.** `export_presets.cfg` is at versionCode 38 / 1.38,
+    but the export and the GitHub release both need approval this run could not
+    take, so nothing was built or uploaded. Next attended run: export, then
+    publish `avalon-2-v1.38.apk`.
+12. **The seam and the alcove want a phone.** Headless checks prove the wall,
+    the doorway, the cache and the save; they cannot show whether the violet
+    seam reads at arm's length on a phone screen, whether the whisper toast
+    fires before the player would give up, or whether three blows feels right.
+    Wants one real playthrough of the maze's east wall.
+13. **The Estus shard is a first pass.** One shard (+1 cap) in the whole run;
+    the number and whether a second shard should exist deeper in the maze are a
+    balance call left for the next attended pass.

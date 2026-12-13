@@ -1,3 +1,31 @@
+## Unreleased — the illusory wall
+
+### Added
+- `scripts/biome_build.gd`: one closed east stretch of the maze's outer wall,
+  away from the gate, is rebuilt as a 5 m x 3.5 m doorway with a sealed alcove
+  beyond it (floor, back and side walls, low ceiling, a candle) and is reported
+  to the caller as `secret`. Everything else in the maze is unchanged.
+- `scripts/illusory_wall.gd` (new): a stone panel that looks like the wall it
+  hides. Within 6.5 m a violet seam breathes in the mortar; at 4 m it whispers
+  once. Three sword blows ring hollow, shake the panel and brighten the cracks;
+  the third drops it into rubble, kills the collider and leaves the doorway
+  open. One box mesh, one box collider, one faint emission.
+- `scripts/player.gd`: sword blows now also test the `breakables` group with
+  the same reach and arc — a blow on stone gets hitstop but no focus, bleed or
+  backstab. The pistol does not open walls.
+- `scripts/game.gd`: the hidden cache pays once — 900 souls, 3 bone shards and
+  an **Estus shard** that raises the flask cap by one for good; the wall, the
+  shard and the emptied cache are all saved.
+- `scripts/save_game.gd`: `estus_shards`, `secret_open` and `secret_taken`
+  round-trip; a reload restores the fallen wall without rubble or a toast.
+
+### Checks
+- `probe_secret` 28 checks `fails=0`; `parry`, `guard`, `caster`, `death`,
+  `stats` `fails=0`. `bleed`, `systems` and `loot` fail identically with these
+  changes stashed, so not caused here.
+- Not visually verified: no GPU in this workspace, so the seam glow and the
+  alcove light at phone distance want a device pass.
+
 ## Unreleased — sorcery in the maze
 
 ### Added

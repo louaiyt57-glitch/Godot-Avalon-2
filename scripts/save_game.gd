@@ -38,6 +38,9 @@ static func save_game(game: Node) -> bool:
 		"shards": int(game.get("shards")),
 		"blade_level": int(p.get("blade_level")),
 		"kindles": int(game.get("kindles")),
+		"estus_shards": int(game.get("estus_shards")),
+		"secret_open": bool(game.get("secret_open")),
+		"secret_taken": bool(game.get("secret_taken")),
 		"far_fire": bool(game.get("far_fire_found")),
 		"quest": {
 			"progress": int(q.get("progress")) if q != null else 0,
@@ -104,10 +107,23 @@ static func load_game(game: Node) -> bool:
 	# the flame had grown to, and an old save without the field is just ×3.
 	var kindles := int(data.get("kindles", 0))
 	if game.has_method("flask_cap"):
+		game.set("estus_shards", int(data.get("estus_shards", 0)))
 		game.set("kindles", kindles)
 		var cap := int(game.call("flask_cap"))
 		p.set("estus_max", cap)
 		p.set("estus", mini(int(p.get("estus")), cap))
+	# The lie stays fallen and the cache stays emptied across a reload.
+	if bool(data.get("secret_open", false)):
+		game.set("secret_open", true)
+		var w: Node = game.get("secret_wall")
+		if w != null and is_instance_valid(w) and w.has_method("dissolve"):
+			w.call("dissolve")
+	if bool(data.get("secret_taken", false)):
+		game.set("secret_taken", true)
+		var cache: Node = game.get("secret_cache")
+		if cache != null and is_instance_valid(cache):
+			cache.queue_free()
+		game.set("secret_cache", null)
 	# A fire seen once stays lit: the warp comes back with the run.
 	if bool(data.get("far_fire", false)):
 		game.set("far_fire_found", true)

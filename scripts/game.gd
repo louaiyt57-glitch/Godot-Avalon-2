@@ -92,6 +92,14 @@ var warp_prompt: Label
 var shards := 0
 var shards_label: Label
 var forge_prompt: Label
+## Estus shards taken from the hidden alcove: each one a permanent fourth,
+## fifth... charge on top of the flame's kindling.
+var estus_shards := 0
+## The lie in the maze has already fallen this run: no wall on the reload.
+var secret_open := false
+var secret_wall: Node3D
+var secret_cache: Area3D
+var secret_taken := false
 
 var hp_fill: ColorRect
 var st_fill: ColorRect
@@ -351,9 +359,10 @@ func add_souls(amount: int) -> void:
 	souls += amount
 	souls_label.text = "SOULS  %d" % souls
 
-## The flask cap this run carries: three charges, plus one for every kindling.
+## The flask cap this run carries: three charges, plus one for every kindling,
+## plus every Estus shard pulled out of a hidden alcove.
 func flask_cap() -> int:
-	return BASE_ESTUS + kindles
+	return BASE_ESTUS + kindles + estus_shards
 
 ## Souls the next kindling costs, or -1 when the flame will take no more.
 func kindle_cost() -> int:
@@ -884,6 +893,7 @@ func _spawn_biomes() -> void:
 	var last_lich := _spawn_knight(lich_pos, "lich", true)
 	if last_lich != null:
 		last_lich.set_meta("lich", true)
+	_spawn_secret(maze_info.get("secret", {}))
 
 	# forest: the widest species mix, one of each of the wild set
 	var forest := [Vector3(160, 0, -34), Vector3(172, 0, 26), Vector3(186, 0, -12),
@@ -923,6 +933,71 @@ func _spawn_knight(pos: Vector3, kind := "", elite := false) -> Node3D:
 func _on_enemy_defeated() -> void:
 	if quests != null:
 		quests.on_enemy_killed()
+
+## The maze's lie: an illusory wall in the east wall with a sealed alcove and
+## one cache behind it. The wall falls after three blows; the cache pays the
+## run's only Estus shard. Both states survive the save.
+func _spawn_secret(info: Dictionary) -> void:
+	if info.is_empty():
+		return
+	var door: Vector3 = info.get("door", Vector3.ZERO)
+	var room: Vector3 = info.get("room", Vector3.ZERO)
+	if not secret_open:
+		var wall: Node3D = load("res://scripts/illusory_wall.gd").new()
+		wall.name = "IllusoryWall"
+		add_child(wall)
+		wall.global_position = door
+		wall.call("setup", float(info.get("open", 5.0)), float(info.get("height", 3.5)), 0.62)
+		wall.connect("broken", _on_secret_broken)
+		wall.connect("whisper", _on_secret_whisper)
+		secret_wall = wall
+	if secret_taken:
+		return
+	secret_cache = Area3D.new()
+	secret_cache.name = "SecretCache"
+	secret_cache.collision_layer = 0
+	secret_cache.collision_mask = Layers.PLAYER
+	secret_cache.monitoring = true
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(4.4, 3.0, 4.4)
+	shape.shape = box
+	shape.position.y = 1.5
+	secret_cache.add_child(shape)
+	add_child(secret_cache)
+	secret_cache.global_position = Vector3(room.x, 0.0, room.z)
+	secret_cache.body_entered.connect(func(body: Node) -> void:
+		if body != null and body.is_in_group("player"):
+			_take_secret()
+	)
+
+func _on_secret_whisper() -> void:
+	_toast_line("هذا الحجر لا يردّ صدى — جرّب الضربة")
+
+func _on_secret_broken() -> void:
+	if secret_open:
+		return
+	secret_open = true
+	_toast_line("الجدار الوهمي انهار — ممرّ مخفيّ")
+	save_run()
+
+## The cache: souls, forge shards and the run's single permanent Estus charge.
+func _take_secret() -> void:
+	if secret_taken:
+		return
+	secret_taken = true
+	if secret_cache != null and is_instance_valid(secret_cache):
+		secret_cache.queue_free()
+		secret_cache = null
+	add_souls(900)
+	shards += 3
+	estus_shards += 1
+	if player != null:
+		player.set("estus_max", flask_cap())
+		player.set("estus", flask_cap())
+	refresh_shards()
+	_toast_line("كنز مخفيّ — 900 روح · شظية أستوس (+1) · 3 شظايا عظام")
+	save_run()
 
 
 func _check_city_entry() -> void:

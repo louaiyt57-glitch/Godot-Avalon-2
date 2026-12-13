@@ -1394,6 +1394,23 @@ func _melee_hit(reach: float, dmg: float) -> void:
 				Color(1.0, 0.45, 0.12) if resin_lit() else Color(1.0, 0.8, 0.4))
 		focus_target = targets[i]
 		landed = true
+	# Illusory walls answer the sword too: same reach and arc, but a blow on
+	# stone is a thud that grants nothing — no focus, no bleed, no backstab.
+	var thud := false
+	for b in get_tree().get_nodes_in_group("breakables"):
+		if not is_instance_valid(b) or not b.has_method("take_hit"):
+			continue
+		if b.has_method("is_open") and b.is_open():
+			continue
+		var to_b: Vector3 = b.global_position - global_position
+		to_b.y = 0
+		if to_b.length() < reach + 1.6 and fwd.dot(to_b.normalized()) > 0.15:
+			b.take_hit(dmg, global_position)
+			hit_sparks(to_b.normalized() * 1.1 + global_position + Vector3(0, 1.2, 0),
+				Color(0.72, 0.55, 1.0))
+			thud = true
+	if thud and not landed and hitstop != null:
+		hitstop.trigger(HITSTOP_HEAVY if attack_heavy else HITSTOP_LIGHT)
 	if landed:
 		_add_focus(sk("melee_focus_bonus", 0.0))
 		_note_hit("sword")
