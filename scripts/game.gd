@@ -16,6 +16,7 @@ const StatPanelScript := preload("res://scripts/stat_panel.gd")
 const SkillScript := preload("res://scripts/skill_tree.gd")
 const SkillPanelScript := preload("res://scripts/skill_panel.gd")
 const ReticleScript := preload("res://scripts/lock_reticle.gd")
+const MimicScript := preload("res://scripts/mimic.gd")
 
 const EnemyScene := preload("res://scenes/enemy.tscn")
 const DamageScene := preload("res://scenes/damage_number.tscn")
@@ -43,6 +44,9 @@ var souls: int = 0
 var loot_rng := RandomNumberGenerator.new()
 var city_entered := false
 var upgrades := 0
+## Mimic: the desert chest that bites. Once killed it stays dead in the save.
+var mimic: Node3D
+var mimic_dead := false
 ## Character sheet: six stats, the soul cost curve and the update panel.
 var stats: RefCounted
 var stat_panel: Control
@@ -203,6 +207,7 @@ func _ready() -> void:
 	_spawn_enemies()
 	_spawn_boss()
 	_spawn_treasure()
+	_spawn_mimic()
 	_build_ui()
 	_build_vignette()
 	if Quality != null and player != null and player.camera != null:
@@ -1078,6 +1083,19 @@ func _spawn_treasure() -> void:
 		if quests != null:
 			quests.on_treasure())
 	add_child(area)
+
+## A chest out in the desert by the second fire that is not a chest: it breathes,
+## wakes when you come close and bites. One kill, one big payout, never returns.
+func _spawn_mimic() -> void:
+	if mimic_dead:
+		return
+	mimic = CharacterBody3D.new()
+	mimic.name = "Mimic"
+	mimic.set_script(MimicScript)
+	mimic.position = Vector3(66.0, open_world.height_at(66.0, 20.0) if open_world != null else 0.0, 20.0)
+	mimic.position.y = _ground_y(mimic.position, mimic.position.y + 0.2) + 0.05
+	mimic.rotation.y = -2.1
+	add_child(mimic)
 
 ## Applies one rolled chest reward. Kept separate from the area callback so the
 ## headless check can award every row of the table without walking the map.

@@ -41,6 +41,7 @@ static func save_game(game: Node) -> bool:
 		"estus_shards": int(game.get("estus_shards")),
 		"secret_open": bool(game.get("secret_open")),
 		"secret_taken": bool(game.get("secret_taken")),
+		"mimic_dead": bool(game.get("mimic_dead")),
 		"far_fire": bool(game.get("far_fire_found")),
 		"quest": {
 			"progress": int(q.get("progress")) if q != null else 0,
@@ -112,6 +113,12 @@ static func load_game(game: Node) -> bool:
 		var cap := int(game.call("flask_cap"))
 		p.set("estus_max", cap)
 		p.set("estus", mini(int(p.get("estus")), cap))
+	if bool(data.get("mimic_dead", false)):
+		game.set("mimic_dead", true)
+		var m: Node = game.get("mimic")
+		if m != null and is_instance_valid(m):
+			m.queue_free()
+		game.set("mimic", null)
 	# The lie stays fallen and the cache stays emptied across a reload.
 	if bool(data.get("secret_open", false)):
 		game.set("secret_open", true)

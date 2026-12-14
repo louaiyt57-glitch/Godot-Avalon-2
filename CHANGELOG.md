@@ -1,3 +1,28 @@
+## Unreleased — the mimic chest
+
+### Added
+- `scripts/mimic.gd` (new): a chest in the desert by the second fire that is a
+  monster. Sealed, it is the stock kaykit chest with one tell: the lid breathes
+  a degree open and settled again. Inside 3.6 m it wakes — the lid swings back
+  on a black throat, two rows of bone teeth, a lolling tongue and two amber
+  eyes, with a heavy hit and the line «الصندوق تحرّك — ليس كنزًا». It then hops
+  after the player (2.9 m/s), telegraphs a bite for 0.48 s (jaw wide, tongue
+  lashing) and lunges 0.26 s for 27 damage and 22 bleed. A parry staggers it
+  1.1 s; riposte 2.1x, backstab 1.9x. Sword blows land even while it is sealed,
+  and wake it angry. Death bursts the lid, puffs debris, pays 480 souls and 3
+  bone shards, and leaves a stripped husk.
+- `scripts/game.gd`: spawns it at (66, 20), on the ground height, facing the
+  path; `mimic_dead` keeps it gone.
+- `scripts/save_game.gd`: `mimic_dead` round-trips; a reload after the kill does
+  not bring the chest back.
+
+### Checks
+- `probe_mimic` 17 checks `fails=0` (sealed, not lockable, wakes by distance,
+  refuses to bite across a ledge, bites, dies in three blows, pays out, saves,
+  stays gone on reload); `parry`, `guard`, `secret`, `menu` `fails=0`.
+- Rendered offscreen with xvfb (closed and open) to confirm the lid, throat,
+  teeth and tongue read at phone distance.
+
 ## Unreleased — the illusory wall
 
 ### Added

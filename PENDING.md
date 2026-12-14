@@ -99,3 +99,17 @@ machine and is **not** in that APK.
 13. **The Estus shard is a first pass.** One shard (+1 cap) in the whole run;
     the number and whether a second shard should exist deeper in the maze are a
     balance call left for the next attended pass.
+
+## Round 43 — the mimic chest
+
+14. **APK `v1.39-android`.** `export_presets.cfg` is at versionCode 39 / 1.39;
+    the export and the GitHub release still need approval this run cannot take,
+    so nothing was built or uploaded.
+15. **The mimic wants a phone.** Headless checks prove wake, bite, parry,
+    backstab, payout and the save; they cannot tell whether the lid's breathing
+    is a fair tell on a small screen, whether 0.48 s of windup is enough to
+    react to, or whether a chest sitting on a dune at (66, 20) is tempting or
+    obvious. Wants one real approach from the second bonfire.
+16. **Mimic numbers are a first pass.** 170 HP, 27 damage, 480 souls and 3
+    shards; whether it should respawn on rest (souls mimics do) or stay dead
+    forever (as now) is a design call for the next attended pass.
