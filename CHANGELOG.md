@@ -1,3 +1,19 @@
+## Unreleased — hollowing
+
+### Added
+- `scripts/game.gd`: the curse. Every death takes 5 HP off the max (capped at
+  6 bites, 90 of 120), applied to the live player at once. At any bonfire a
+  line shows the price; **H** prays it all back for 120 souls per hollow —
+  refused away from a fire or short of souls. A dead player cannot stack a
+  second bite, and the count round-trips through the save.
+- `scripts/player.gd`: `hollow_cut` — the cap the curse holds back; the heal
+  and every refill clamp to what is left.
+- `scripts/save_game.gd`: `hollows` in the JSON save.
+
+### Checks
+- `probe_hollow` 22 checks `fails=0`; `death`, `stats`, `menu` unchanged green;
+  `kindle` and `warp` fail identically on the stashed baseline (pre-existing).
+
 ## Unreleased — the mimic chest
 
 ### Added

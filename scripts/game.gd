@@ -32,6 +32,11 @@ const MAX_ESTUS := 5
 ## Kindling the bonfire burns souls to raise the flask cap: +1 charge a burn,
 ## three burns, dearer each time. The flame pays for the next one in the HUD.
 const KINDLE_COSTS := [300, 700, 1400]
+## Hollowing: every death deepens the curse — 5 HP off the cap each time, at
+## most 6 (30). A bonfire prayer buys all of it back, 120 souls per hollow.
+const MAX_HOLLOW := 6
+const HOLLOW_HP := 5.0
+const HUMANITY_COST := 120
 const BASE_ESTUS := 3
 ## Pine resin pouch cap: resin is a rare chest find, not a shop item.
 const MAX_RESIN := 9
@@ -92,6 +97,9 @@ var far_fire_found := false
 var bonfires: Array = []
 var kindle_prompt: Label
 var warp_prompt: Label
+## Hollowing state: how deep the curse has bitten this run, and its HUD line.
+var hollows := 0
+var hollow_prompt: Label
 ## Bone shards carried: the currency the forge takes, never the shop.
 var shards := 0
 var shards_label: Label
@@ -415,6 +423,45 @@ func kindle() -> bool:
 	save_run()
 	return true
 
+## The curse deepens on death and clamps at its floor; the cut lands on the
+## live player so the bar never lies.
+func set_hollows(n: int) -> void:
+	hollows = clampi(n, 0, MAX_HOLLOW)
+	if player != null and player.has_method("set_hollow_cut"):
+		player.set_hollow_cut(float(hollows) * HOLLOW_HP)
+
+## Souls the prayer costs, or -1 when there is no humanity left to buy back.
+func hollow_cost() -> int:
+	if hollows <= 0:
+		return -1
+	return HUMANITY_COST * hollows
+
+## The prayer: at a fire, souls in, the whole cap returned.
+func restore_humanity() -> bool:
+	var cost := hollow_cost()
+	if not near_bonfire() or cost < 0 or souls < cost:
+		return false
+	souls -= cost
+	refresh_souls()
+	set_hollows(0)
+	return true
+
+func _update_hollow_prompt() -> void:
+	if hollow_prompt == null:
+		return
+	var cost := hollow_cost()
+	if not near_bonfire() or cost < 0:
+		hollow_prompt.visible = false
+		return
+	var taken := int(float(hollows) * HOLLOW_HP)
+	if souls >= cost:
+		hollow_prompt.text = "H — استرجع إنسانيتك بـ%d روحًا · +%d صحة قصوى" % [cost, taken]
+		hollow_prompt.add_theme_color_override("font_color", Color(0.78, 0.88, 1.0))
+	else:
+		hollow_prompt.text = "اللعنة ابتلعت %d من صحتك — استرجعها بـ%d روحًا، لديك %d" % [taken, cost, souls]
+		hollow_prompt.add_theme_color_override("font_color", Color(0.7, 0.66, 0.58))
+	hollow_prompt.visible = true
+
 func _update_kindle_prompt() -> void:
 	if kindle_prompt == null:
 		return
@@ -500,6 +547,7 @@ func report_player_death() -> void:
 	if game_over:
 		return
 	game_over = true
+	set_hollows(hollows + 1)
 	show_overlay("YOU DIED", Color(0.55, 0.08, 0.08))
 	if boss_intro != null:
 		boss_intro.finish_now()
@@ -607,8 +655,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		kindle()
 	if event is InputEventKey and event.pressed and event.keycode == KEY_G:
 		forge_blade()
-	if event is InputEventKey and event.pressed and event.keycode == KEY_X:
+	elif event is InputEventKey and event.pressed and event.keycode == KEY_X:
 		warp_to_other_fire()
+	elif event is InputEventKey and event.pressed and event.keycode == KEY_H:
+		restore_humanity()
 
 # ---------------------------------------------------------------- world
 
@@ -1273,6 +1323,24 @@ func _build_ui() -> void:
 	kindle_prompt.add_theme_constant_override("shadow_offset_y", 2)
 	kindle_prompt.visible = false
 	ui.add_child(kindle_prompt)
+
+	# Hollow line: the curse's price, shown only at a fire while it still holds.
+	hollow_prompt = Label.new()
+	hollow_prompt.anchor_left = 0.5
+	hollow_prompt.anchor_right = 0.5
+	hollow_prompt.anchor_top = 1.0
+	hollow_prompt.anchor_bottom = 1.0
+	hollow_prompt.offset_left = -380
+	hollow_prompt.offset_right = 380
+	hollow_prompt.offset_top = -138
+	hollow_prompt.offset_bottom = -112
+	hollow_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hollow_prompt.add_theme_font_size_override("font_size", 19)
+	hollow_prompt.add_theme_color_override("font_color", Color(0.78, 0.88, 1.0))
+	hollow_prompt.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+	hollow_prompt.add_theme_constant_override("shadow_offset_y", 2)
+	hollow_prompt.visible = false
+	ui.add_child(hollow_prompt)
 
 	# Warp line: sits above the forge line; only shows at a fire.
 	warp_prompt = Label.new()
@@ -1968,6 +2036,7 @@ func _process(delta: float) -> void:
 	_update_forge_prompt()
 	_check_far_fire(delta)
 	_update_warp_prompt()
+	_update_hollow_prompt()
 
 ## Event-driven HUD: a bar, a text or a colour is only written when its value
 ## actually moved, so an idle frame costs a handful of float compares and no

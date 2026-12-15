@@ -38,6 +38,7 @@ static func save_game(game: Node) -> bool:
 		"shards": int(game.get("shards")),
 		"blade_level": int(p.get("blade_level")),
 		"kindles": int(game.get("kindles")),
+		"hollows": int(game.get("hollows")),
 		"estus_shards": int(game.get("estus_shards")),
 		"secret_open": bool(game.get("secret_open")),
 		"secret_taken": bool(game.get("secret_taken")),
@@ -113,6 +114,8 @@ static func load_game(game: Node) -> bool:
 		var cap := int(game.call("flask_cap"))
 		p.set("estus_max", cap)
 		p.set("estus", mini(int(p.get("estus")), cap))
+	if game.has_method("set_hollows"):
+		game.call("set_hollows", int(data.get("hollows", 0)))
 	if bool(data.get("mimic_dead", false)):
 		game.set("mimic_dead", true)
 		var m: Node = game.get("mimic")

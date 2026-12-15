@@ -65,6 +65,8 @@ const WeaponAnims := preload("res://scripts/weapon_anims.gd")
 
 var max_hp := 120.0
 var hp := max_hp
+## Hollowing: HP the curse has taken from the cap; the bonfire prayer buys it back.
+var hollow_cut := 0.0
 ## Character sheet from scripts/stats.gd; null keeps the old fixed values so the
 ## player still runs in standalone probes.
 var stats: RefCounted = null
@@ -1227,7 +1229,7 @@ func refresh_stats() -> void:
 		return
 	sheet = stats.derived()
 	var old_max := max_hp
-	max_hp = float(sheet["max_hp"]) + bonus_hp
+	max_hp = maxf(float(sheet["max_hp"]) + bonus_hp - hollow_cut, 1.0)
 	# A vitality point heals by the amount the bar grew; a lower cap clamps.
 	hp = clampf(hp + (max_hp - old_max), 1.0, max_hp)
 	if combat != null:
@@ -1238,6 +1240,15 @@ func refresh_stats() -> void:
 		combat.set_iframes(float(sheet["iframe_start"]), float(sheet["iframe_end"]))
 	if motor != null:
 		motor.set_speed_scale(float(sheet["move_scale"]))
+
+## The curse takes its cut of the cap; a heal never fills past what is left.
+func set_hollow_cut(cut: float) -> void:
+	cut = maxf(cut, 0.0)
+	if is_equal_approx(cut, hollow_cut):
+		return
+	max_hp = maxf(max_hp + (hollow_cut - cut), 1.0)
+	hollow_cut = cut
+	hp = clampf(hp, 1.0, max_hp)
 
 func _start_attack(heavy: bool) -> bool:
 	_charged_hit = false
