@@ -61,6 +61,14 @@ const DRINK_GULP_FROM := 0.55  # seconds after the raise starts
 const DRINK_MOVE_SCALE := 0.35
 
 const WEAPON_NAMES := ["SWORD", "PISTOL", "SORCERY"]
+## Weapon art: a focus-paid flourish that differs per weapon — the sword spins
+## a full crescent around the body, the pistol fans three bolts, sorcery lets
+## go a ring of fire. One shared cooldown so it never becomes a spam button.
+const ART_COST := 30.0
+const ART_COOLDOWN := 1.2
+const ART_SWEEP_TIME := 0.62
+const ART_SWEEP_ARM := 0.24
+const ART_NAMES := ["CRESCENT", "FAN", "NOVA"]
 const WeaponAnims := preload("res://scripts/weapon_anims.gd")
 
 var max_hp := 120.0
@@ -86,6 +94,13 @@ var _ward_until := -100.0
 var _trinity_hits := {}
 var _trinity_ready := false
 var _charged_hit := false
+## Weapon art state: _art_active marks the current attack as an art so the
+## shared armed-tick fires the art instead of the normal swing.
+var _art_active := false
+var _art_yaw := 0.0
+var _art_cd_until := -100.0
+var _art_key_down := false
+var art_uses := 0
 
 ## Guard (hold). guard_held is the input, guarding the stance: attacks, rolls
 ## and teleports drop guard_held so the button has to be pressed again.
@@ -769,6 +784,10 @@ func _physics_process(delta: float) -> void:
 	elif Input.is_key_pressed(KEY_3): _select_weapon(2)
 	if Input.is_key_pressed(KEY_Q) and state == "move":
 		_toggle_lock_on()
+	var art_key := Input.is_key_pressed(KEY_V)
+	if art_key and not _art_key_down:
+		use_art()
+	_art_key_down = art_key
 	# Hold C to guard. Committed actions (roll, attack, drink) drop the stance.
 	var want_guard := Input.is_key_pressed(KEY_C)
 	if want_guard != guard_held:
@@ -786,12 +805,20 @@ func _physics_process(delta: float) -> void:
 		"tp":
 			_tp_state(delta)
 			move_and_slide()
-		"attack", "shoot", "cast":
+		"attack", "shoot", "cast", "art":
 			state_time -= delta
+			if state == "art":
+				var prog := clampf(1.0 - state_time / ART_SWEEP_TIME, 0.0, 1.0)
+				model.rotation.y = _art_yaw + TAU * prog
 			if attack_armed and state_time < _armed_at:
 				attack_armed = false
-				_do_weapon_effect()
+				if _art_active:
+					_do_art_effect()
+				else:
+					_do_weapon_effect()
 			if state_time <= 0.0:
+				if state == "art":
+					model.rotation.y = _art_yaw
 				state = "move"
 			_action_physics(delta)
 			move_and_slide()
@@ -1252,6 +1279,7 @@ func set_hollow_cut(cut: float) -> void:
 
 func _start_attack(heavy: bool) -> bool:
 	_charged_hit = false
+	_art_active = false
 	_drop_guard()
 	if weapon == 2:
 		if not combat.try_spend_focus(CAST_FOCUS * sk("focus_cost_scale", 1.0), CAST_STAMINA):
@@ -1296,6 +1324,107 @@ var attack_heavy := false
 var _armed_at := 0.0
 ## Last enemy this player touched: the bottom bar follows it until it dies.
 var focus_target: Node3D = null
+
+func art_cost() -> float:
+	return ART_COST * sk("focus_cost_scale", 1.0)
+
+func art_ready() -> bool:
+	return state == "move" and now_s() >= _art_cd_until and combat != null and combat.focus >= art_cost()
+
+## Fires the equipped weapon's art. Refused while committed to another action,
+## during the cooldown, or when focus cannot cover the price.
+func use_art() -> bool:
+	if state != "move" or now_s() < _art_cd_until or combat == null:
+		return false
+	if not combat.try_spend_focus(art_cost(), 0.0):
+		return false
+	_drop_guard()
+	art_uses += 1
+	_art_cd_until = now_s() + ART_COOLDOWN
+	_art_active = true
+	_art_yaw = model.rotation.y
+	attack_armed = true
+	attack_heavy = false
+	if weapon == 0:
+		state = "art"
+		state_time = ART_SWEEP_TIME
+		_armed_at = ART_SWEEP_ARM
+		_sfx("swing", 0.72)
+		_play("Sword_Dash_RM", 0.05, 1.35)
+	elif weapon == 1:
+		state = "shoot"
+		state_time = 0.36
+		_armed_at = 0.08
+		_sfx("pistol", 0.9)
+		_play("Pistol_Fire", 0.03, 1.0)
+	else:
+		state = "cast"
+		state_time = 0.64
+		_armed_at = 0.36
+		_sfx("magic", 0.86)
+		_play("Cast_Charge", 0.1, 0.95)
+	var g := get_parent()
+	if g != null and g.has_method("_toast_line"):
+		g.call("_toast_line", "فن السلاح — %s" % ART_NAMES[weapon])
+	return true
+
+func touch_art() -> void:
+	use_art()
+
+func _do_art_effect() -> void:
+	_art_active = false
+	if weapon == 0:
+		var mult := sk("heavy_mult", 1.0) * blade_mult()
+		var dmg := 44.0 * float(sheet.get("heavy_mult", 1.0)) * mult
+		_melee_spin(3.1, dmg)
+		_swing_fx(Color(1.0, 0.88, 0.62))
+		var fx: Node = get_parent().get("fx")
+		if fx != null:
+			fx.cast(global_position + Vector3(0, 1.1, 0), Color(1.0, 0.82, 0.5), true)
+	elif weapon == 1:
+		_muzzle_flash()
+		var dmg := 26.0 * float(sheet.get("gun_mult", 1.0)) * sk("gun_mult", 1.0)
+		var speed := float(sheet.get("bolt_speed", 95.0)) * 0.85
+		for i in 3:
+			_shoot("bolt", dmg, speed, Color(0.55, 0.88, 1.0), 0, (i - 1) * 0.17)
+		var fx: Node = get_parent().get("fx")
+		if fx != null:
+			fx.sparks(weapon_tip.global_position, Color(0.6, 0.9, 1.0), 9)
+	else:
+		_play("Cast_Release", 0.04, 1.1)
+		cast_fx(weapon_tip.global_position, Color(1.0, 0.5, 0.15))
+		var mult := sk("spell_mult", 1.0)
+		var dmg := 30.0 * mult
+		for i in 6:
+			_shoot("fireball", dmg, 17.0, Color(1.0, 0.45, 0.1), 0, TAU * float(i) / 6.0, 0.85)
+		_last_spell_at = now_s()
+
+## Sword art: one blow that ignores facing, hitting everything around the body
+## in reach — and breakables, so the illusory wall answers it too.
+func _melee_spin(reach: float, dmg: float) -> void:
+	var landed := false
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if not is_instance_valid(e) or not e.has_method("take_hit"):
+			continue
+		var to_e: Vector3 = e.global_position - global_position
+		to_e.y = 0
+		if to_e.length() < reach:
+			e.take_hit(dmg, global_position)
+			hit_sparks(e.global_position + Vector3(0, 1.0, 0), Color(1.0, 0.82, 0.5))
+			focus_target = e
+			landed = true
+	for b in get_tree().get_nodes_in_group("breakables"):
+		if not is_instance_valid(b) or not b.has_method("take_hit"):
+			continue
+		if b.has_method("is_open") and b.is_open():
+			continue
+		var to_b: Vector3 = b.global_position - global_position
+		to_b.y = 0
+		if to_b.length() < reach + 1.5:
+			b.take_hit(dmg, global_position)
+			hit_sparks(b.global_position + Vector3(0, 1.2, 0), Color(0.72, 0.55, 1.0))
+	if landed and hitstop != null:
+		hitstop.trigger(HITSTOP_HEAVY)
 
 func _do_weapon_effect() -> void:
 	if weapon == 0:
@@ -1495,7 +1624,7 @@ func _muzzle_flash() -> void:
 		q.visible = true
 	muzzle_t = 0.06
 
-func _shoot(kind: String, dmg: float, speed: float, color: Color, pierce := 0) -> void:
+func _shoot(kind: String, dmg: float, speed: float, color: Color, pierce := 0, aim_yaw := 0.0, life := 3.0) -> void:
 	var game := get_parent()
 	var proj: Node3D = null
 	if game != null and game.get("proj_pool") != null:
@@ -1513,7 +1642,10 @@ func _shoot(kind: String, dmg: float, speed: float, color: Color, pierce := 0) -
 	var target_dir := -model.global_transform.basis.z
 	if locked_target != null and is_instance_valid(locked_target):
 		target_dir = (locked_target.global_position + Vector3.UP - tip).normalized()
+	if aim_yaw != 0.0:
+		target_dir = target_dir.rotated(Vector3.UP, aim_yaw)
 	proj.dir = target_dir.normalized()
+	proj.life = life
 	proj.shooter = self
 	# start clear of the shooter's own capsule, otherwise the shot hits it at once
 	proj.global_position = tip + proj.dir * 0.9

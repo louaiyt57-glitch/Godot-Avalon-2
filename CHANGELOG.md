@@ -1,3 +1,20 @@
+## Unreleased — weapon arts
+
+### Added
+- `scripts/player.gd`: weapon arts. **V** (or the **ART** touch button) spends
+  30 focus with a 1.2 s cooldown that is shared by all three weapons: the
+  sword sweeps a full 360° crescent hitting everything within 3.1 m (and
+  breakables), the pistol fans three bolts at ±10°, sorcery releases a ring
+  of six fireballs. Refused mid-action, on cooldown or short of focus.
+- `scripts/touch_ui.gd`: ART button above the cluster; dims while not ready.
+- `scripts/game.gd`: weapon label now shows the current weapon and its art
+  (`SWORD · V: CRESCENT`).
+- `export_presets.cfg`: version 1.41.
+
+### Checks
+- `probe_art` 20 checks `fails=0`; `probe_hollow`, `probe_mimic` unchanged green;
+  `probe_parry` fails identically on the stashed baseline (pre-existing).
+
 ## Unreleased — hollowing
 
 ### Added

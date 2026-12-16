@@ -113,3 +113,10 @@ machine and is **not** in that APK.
 16. **Mimic numbers are a first pass.** 170 HP, 27 damage, 480 souls and 3
     shards; whether it should respawn on rest (souls mimics do) or stay dead
     forever (as now) is a design call for the next attended pass.
+17. **Weapon arts want a phone pass.** 30 focus, 1.2 s shared cooldown, 3.1 m
+    sweep, ±10° fan and a 0.85 s ring of fire are headless-tested numbers; the
+    ART button position (top-left of the right cluster) and whether the dimmed
+    state reads clearly, and whether the sword spin feels good on touch, need
+    one real playtest.
+18. **v1.41 APK export and release** need the manual approval that is skipped
+    while unattended; the code is on the PR branch but no APK was built.

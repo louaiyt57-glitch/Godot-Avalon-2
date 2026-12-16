@@ -2144,6 +2144,10 @@ func _update_hud(delta: float) -> void:
 	var estus_tint := Color(1.0, 0.82, 0.32) if drinking else Color(1, 1, 1)
 	if estus_label.modulate != estus_tint:
 		estus_label.modulate = estus_tint
+	var weapon_line := "%s  ·  V: %s" % [player.WEAPON_NAMES[player.weapon], player.ART_NAMES[player.weapon]]
+	if weapon_line != str(_hud_cache.get("wpn", "")):
+		_hud_cache["wpn"] = weapon_line
+		weapon_label.text = weapon_line
 	var resin_line := ""
 	if player.resin_lit():
 		resin_line = "RESIN  %ds" % ceili(player.resin_left())

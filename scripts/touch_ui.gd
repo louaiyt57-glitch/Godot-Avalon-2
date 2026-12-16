@@ -21,6 +21,7 @@ var wpn_btn: Button
 var kindle_btn: Button
 var forge_btn: Button
 var resin_btn: Button
+var art_btn: Button
 var warp_btn: Button
 var tp_btn: Button
 var guard_btn: Button
@@ -57,6 +58,9 @@ func _process(_delta: float) -> void:
 		forge_btn.visible = forge
 		if forge:
 			forge_btn.text = "FRG\n%d" % int(fg.call("blade_cost"))
+	# Weapon art: dim when focus is short or the art is cooling down.
+	if art_btn != null and player != null:
+		art_btn.modulate = Color.WHITE if bool(player.art_ready()) else Color(1, 1, 1, 0.4)
 	var warp_g := get_parent()
 	if warp_btn != null:
 		warp_btn.visible = warp_g.has_method("warp_offer") and bool(warp_g.call("warp_offer"))
@@ -143,6 +147,9 @@ func _build_ui() -> void:
 	resin_btn = _button(Vector2(-110, -240), "RES", Color(1.0, 0.5, 0.18, 0.5), func() -> void:
 		player.touch_resin(), 62)
 	resin_btn.visible = false
+	# Weapon art: one focus-paid flourish per weapon, top-left of the cluster.
+	art_btn = _button(Vector2(-460, -340), "ART", Color(0.4, 0.6, 0.95, 0.55), func() -> void:
+		player.touch_art(), 62)
 	# Weapon switch: cycles SWORD -> PISTOL -> MAGIC.
 	wpn_btn = _button(Vector2(-352, -352), "SWORD", Color(0.65, 0.55, 0.8, 0.55), func() -> void:
 		player.touch_cycle_weapon()
