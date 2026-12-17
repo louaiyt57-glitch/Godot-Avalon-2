@@ -3,6 +3,8 @@
 Things this run skipped because they need approval (or a machine I do not have).
 Nothing here has been done.
 
+- **v1.42 APK (talismans)** — export not run this round; `build/avalon-2-v1.42.apk` is not built yet. Ring numbers (12% / 30% / 15% / 25%) and the four relic spots (especially forest (170, −2) and city (300, 18) — they sit on open-world terrain via `height_at`) want one phone/walk-through pass to confirm each beam is visible and reachable.
+
 0. **Publish the `v1.36-android` release.** `build/avalon-2-v1.36.apk`
    (41,702,781 bytes, versionCode 36, signed, arm64) is built and verified
    locally; creating the GitHub release needs approval, so it stays on this

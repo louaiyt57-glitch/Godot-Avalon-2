@@ -70,6 +70,7 @@ const ART_SWEEP_TIME := 0.62
 const ART_SWEEP_ARM := 0.24
 const ART_NAMES := ["CRESCENT", "FAN", "NOVA"]
 const WeaponAnims := preload("res://scripts/weapon_anims.gd")
+const Talismans := preload("res://scripts/talismans.gd")
 
 var max_hp := 120.0
 var hp := max_hp
@@ -245,6 +246,8 @@ const BLADE_STEP := 0.08
 var blade_level := 0
 var blade_light: OmniLight3D = null
 var weapon := 0
+## Worn talisman ring id, "" for none. Set by the game when equipped or loaded.
+var ring := ""
 
 var state := "move"  # move, roll, attack, bow, cast, dead, drink
 var state_time := 0.0
@@ -1193,7 +1196,7 @@ func _roll_state(delta: float) -> void:
 		state = "move"
 
 func roll_cost() -> float:
-	return float(sheet.get("roll_cost", ROLL_COST))
+	return float(sheet.get("roll_cost", ROLL_COST)) * Talismans.scale(ring, "roll_cost")
 
 func _drink() -> void:
 	estus -= 1
@@ -1211,7 +1214,7 @@ func _drink_tick(delta: float) -> void:
 	var elapsed := DRINK_TIME - state_time
 	if not _drink_healed and elapsed >= DRINK_GULP_FROM:
 		_drink_healed = true
-		hp = minf(max_hp, hp + float(sheet.get("estus_heal", 60.0)))
+		hp = minf(max_hp, hp + float(sheet.get("estus_heal", 60.0)) * Talismans.scale(ring, "estus_heal"))
 		_estus_burst()
 	if flask_light != null:
 		var glow := 0.0
@@ -1746,6 +1749,7 @@ func take_hit(dmg: float, from: Vector3, attacker: Node = null) -> void:
 		return
 	if now_s() < _ward_until:
 		dmg *= 1.0 - sk("ward_reduction_bonus", 0.0)
+	dmg *= Talismans.scale(ring, "damage_taken")
 	# A blow that lands while the flask is up knocks it away: the charge is
 	# already spent, so the heal never comes. That is the estus gamble.
 	if state == "drink":

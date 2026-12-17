@@ -17,6 +17,9 @@ const SkillScript := preload("res://scripts/skill_tree.gd")
 const SkillPanelScript := preload("res://scripts/skill_panel.gd")
 const ReticleScript := preload("res://scripts/lock_reticle.gd")
 const MimicScript := preload("res://scripts/mimic.gd")
+const Talismans := preload("res://scripts/talismans.gd")
+const RingRelicScript := preload("res://scripts/ring_relic.gd")
+const TalismanPanelScript := preload("res://scripts/talisman_panel.gd")
 
 const EnemyScene := preload("res://scenes/enemy.tscn")
 const DamageScene := preload("res://scenes/damage_number.tscn")
@@ -56,9 +59,16 @@ var mimic_dead := false
 var stats: RefCounted
 var stat_panel: Control
 var skill_btn: Button
+var talisman_btn: Button
 ## Skill tree: four branches bought with souls, paid per use in FOCUS.
 var skills: RefCounted
 var skill_panel: Control
+## Talismans: rings found around the world, one worn at a time. Saved by id.
+var rings_found: Array = []
+var ring_equipped := ""
+var ring_relics: Dictionary = {}
+var talisman_panel: Control
+var secret_room := Vector3.ZERO
 var world_info: Dictionary = {}
 ## Anchors the objective needle points at; filled when the biomes are built.
 var lich_pos := Vector3(120.0, 0.0, 0.0)
@@ -368,7 +378,9 @@ func refresh_souls() -> void:
 		souls_label.text = "SOULS  %d" % souls
 
 
-func add_souls(amount: int) -> void:
+func add_souls(amount: int, bonus := true) -> void:
+	if bonus and amount > 0:
+		amount = int(round(float(amount) * Talismans.scale(ring_equipped, "souls")))
 	souls += amount
 	souls_label.text = "SOULS  %d" % souls
 
@@ -948,7 +960,11 @@ func _spawn_biomes() -> void:
 	var last_lich := _spawn_knight(lich_pos, "lich", true)
 	if last_lich != null:
 		last_lich.set_meta("lich", true)
-	_spawn_secret(maze_info.get("secret", {}))
+	var secret_info: Dictionary = maze_info.get("secret", {})
+	_spawn_secret(secret_info)
+	if not secret_info.is_empty():
+		secret_room = secret_info.get("room", Vector3.ZERO)
+	_spawn_ring_relics()
 
 	# forest: the widest species mix, one of each of the wild set
 	var forest := [Vector3(160, 0, -34), Vector3(172, 0, 26), Vector3(186, 0, -12),
@@ -1607,6 +1623,10 @@ func _build_pause_menu() -> void:
 		_open_skills())
 	box.add_child(skill_btn)
 
+	talisman_btn = _menu_button("التمائم", Color(0.30, 0.24, 0.30, 0.9), func() -> void:
+		_open_talismans())
+	box.add_child(talisman_btn)
+
 	# Level-up panel on its own CanvasLayer so it sits above the menu and the
 	# touch pad, and keeps input while the tree is paused.
 	var stat_layer := CanvasLayer.new()
@@ -1626,6 +1646,12 @@ func _build_pause_menu() -> void:
 	skill_panel.setup(skills)
 	skill_panel.purchase_requested.connect(_on_skill_buy)
 	skill_panel.respec_requested.connect(_on_skill_respec)
+
+	talisman_panel = TalismanPanelScript.new()
+	talisman_panel.process_mode = Node.PROCESS_MODE_ALWAYS
+	stat_layer.add_child(talisman_panel)
+	talisman_panel.setup()
+	talisman_panel.equip_requested.connect(_on_ring_equip)
 
 	# Isolation switches: turn one heavy pass off at a time while the frame
 	# counter top-right shows the result, so the phone tells us what costs.
@@ -1815,6 +1841,79 @@ func _on_stats_confirmed(picks: Dictionary, cost: int) -> void:
 	stat_panel._refresh()
 	_toast_line("المستوى %d · صحة %d" % [stats.character_level(), int(player.max_hp)])
 	save_run()
+
+## Four rings resting in the world: the hidden alcove, the waste west of the
+## maze, the forest floor and the city plaza. One pickup each, kept in the save.
+func _spawn_ring_relics() -> void:
+	var spots := {
+		"iron": secret_room,
+		"wolf": Vector3(46.0, 0.0, -34.0),
+		"ember": Vector3(170.0, 0.0, -2.0),
+		"serpent": Vector3(300.0, 0.0, 18.0),
+	}
+	for id in spots:
+		if rings_found.has(id) or ring_relics.has(id):
+			continue
+		var pos: Vector3 = spots[id]
+		if id == "iron" and pos == Vector3.ZERO:
+			continue
+		if open_world != null and id != "iron":
+			pos.y = open_world.height_at(pos.x, pos.z)
+		pos.y = _ground_y(pos, pos.y + 0.2)
+		var relic: Area3D = RingRelicScript.new()
+		relic.set("ring_id", id)
+		relic.name = "RingRelic_" + id
+		add_child(relic)
+		relic.global_position = pos
+		ring_relics[id] = relic
+
+func collect_ring(id: String) -> void:
+	if not Talismans.has(id) or rings_found.has(id):
+		return
+	rings_found.append(id)
+	ring_relics.erase(id)
+	if ring_equipped == "" and player != null:
+		ring_equipped = id
+		player.set("ring", id)
+		_toast_line("وجدت %s — ارتديته (%s)" % [Talismans.name_of(id), Talismans.desc_of(id)])
+	else:
+		_toast_line("وجدت %s — افتح القائمة (II) ثم «التمائم» لتبديله" % Talismans.name_of(id))
+	save_run()
+
+func apply_rings(found: Array, eq: String) -> void:
+	rings_found = []
+	for id in found:
+		if Talismans.has(str(id)):
+			rings_found.append(str(id))
+	ring_equipped = eq if rings_found.has(eq) else ""
+	if player != null:
+		player.set("ring", ring_equipped)
+	for id in ring_relics.keys():
+		if rings_found.has(id):
+			var r = ring_relics[id]
+			if r != null and is_instance_valid(r):
+				r.queue_free()
+			ring_relics.erase(id)
+
+func _on_ring_equip(id: String) -> void:
+	if not rings_found.has(id):
+		return
+	if ring_equipped == id:
+		ring_equipped = ""
+		_toast_line("خلعت الخاتم")
+	else:
+		ring_equipped = id
+		_toast_line("ارتديت %s — %s" % [Talismans.name_of(id), Talismans.desc_of(id)])
+	if player != null:
+		player.set("ring", ring_equipped)
+	if talisman_panel != null:
+		talisman_panel.open(rings_found, ring_equipped)
+	save_run()
+
+func _open_talismans() -> void:
+	if talisman_panel == null:
+		return
+	talisman_panel.open(rings_found, ring_equipped)
 
 func _open_skills() -> void:
 	if skill_panel == null or skills == null:

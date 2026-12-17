@@ -43,6 +43,8 @@ static func save_game(game: Node) -> bool:
 		"secret_open": bool(game.get("secret_open")),
 		"secret_taken": bool(game.get("secret_taken")),
 		"mimic_dead": bool(game.get("mimic_dead")),
+		"rings": game.get("rings_found"),
+		"ring": str(game.get("ring_equipped")),
 		"far_fire": bool(game.get("far_fire_found")),
 		"quest": {
 			"progress": int(q.get("progress")) if q != null else 0,
@@ -142,6 +144,12 @@ static func load_game(game: Node) -> bool:
 			var fl = far.get("flames")
 			if fl != null:
 				fl.emitting = true
+	var rings: Array = []
+	var raw_rings = data.get("rings", [])
+	if raw_rings is Array:
+		rings = raw_rings
+	if game.has_method("apply_rings"):
+		game.call("apply_rings", rings, str(data.get("ring", "")))
 	game.set("souls", int(data.get("souls", 0)))
 	game.set("upgrades", int(data.get("upgrades", 0)))
 	if game.has_method("refresh_souls"):

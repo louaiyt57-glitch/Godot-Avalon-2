@@ -54,6 +54,6 @@ func _on_body(body: Node3D) -> void:
 		return
 	var game := get_parent()
 	if game != null and game.has_method("add_souls"):
-		game.add_souls(amount)
+		game.add_souls(amount, false)
 	set_deferred("monitoring", false)
 	queue_free()

@@ -1,3 +1,23 @@
+## Unreleased — talismans (rings)
+
+### Added
+- `scripts/talismans.gd` (new): four rings, one worn at a time —
+  Iron (damage taken −12%), Ember (Estus heals +30%), Serpent (souls gained
+  +15%, not applied to a recovered death orb) and Wolf (roll costs −25%).
+- `scripts/ring_relic.gd` (new): ring pickup resting in the world — a
+  coloured ring of light over a thin beam, collected once by walking into it.
+- `scripts/talisman_panel.gd` (new): pause-menu sheet «التمائم» listing
+  found rings with equip/unequip; unfound rings show as silhouettes.
+- `scripts/game.gd`: four relic spots (iron: hidden alcove behind the
+  illusory wall; wolf: the waste west of the maze; ember: the forest floor;
+  serpent: the city plaza), first pickup auto-equips, Equip toggle, pause-menu
+  button, `apply_rings` on load; `add_souls` applies the Serpent bonus.
+- `scripts/player.gd`: `ring` field; damage, Estus heal and roll cost call
+  through `Talismans.scale`.
+- `scripts/save_game.gd`: saves `rings` found and the worn `ring`;
+  `scripts/soul_orb.gd` passes `bonus=false` so recovered souls don't grow.
+- `export_presets.cfg`: version 1.42.
+
 ## Unreleased — weapon arts
 
 ### Added
